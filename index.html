@@ -151,6 +151,14 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
         <span class="chip" data-s="患者突然倒地，呼之不应，没有呼吸">倒地无呼吸</span>
       </div>
       <div id="aiBox" class="hint" style="display:none"></div>
+      <details id="llmBox" style="margin-top:6px;font-size:12px;color:var(--muted)">
+        <summary style="cursor:pointer">用 DeepSeek 分诊（可选，填入自己的 Key；不填用内置规则）</summary>
+        <div class="row" style="margin-top:6px">
+          <input id="llmKey" type="password" placeholder="sk-..." autocomplete="off" style="height:34px">
+          <button class="btn" id="btnKeySave" style="flex:0 0 76px;height:34px">保存</button>
+        </div>
+        <div id="keyState" style="margin-top:4px"></div>
+      </details>
 
       <label for="disease">急症类型（决定时间窗与目标中心）</label>
       <select id="disease">
@@ -371,10 +379,10 @@ async function doTriage() {
   const rule = triageByRule(text);
   box.style.color = 'var(--muted)';
   box.textContent = '正在分诊…';
-  let res = null, src = '';
+  let res = null, src = ''; let llmErr = '';
   try {
     if (getLLMKey()) { res = await triageByLLM(text); src = 'llm'; }
-  } catch (e) { src = 'rule-fallback'; }
+  } catch (e) { src = 'rule-fallback'; llmErr = (e.message || 'LLM 调用失败').slice(0, 60); }
   let out;
   if (res) out = res;
   else if (rule) out = { disease: rule.disease, confidence: rule.confidence, reason: rule.tip, hit: rule.hit, source: 'rule' };
@@ -397,7 +405,8 @@ async function doTriage() {
   box.style.color = 'var(--ink)';
   box.innerHTML = '<b>AI 分诊结果：' + dz.label + '</b>（' + (src === 'llm' ? 'DeepSeek' : '规则引擎') + ' · 置信度 ' + Math.round((out.confidence || 0.8) * 100) + '%）<br>' +
     esc(out.reason || dz.rule) + '<br>→ 已切换急症为「' + dz.label + '」，时间窗自动设为 <b>' + dz.window + ' 分钟</b>，目标 <b>' + dz.center + '</b>' +
-    (out.hit && out.hit.length ? '<br><span style="color:var(--muted)">命中关键词：' + esc(out.hit.join('、')) + '</span>' : '');
+    (out.hit && out.hit.length ? '<br><span style="color:var(--muted)">命中关键词：' + esc(out.hit.join('、')) + '</span>' : '') +
+    (llmErr ? '<br><span style="color:#b45309">DeepSeek 调用失败（' + esc(llmErr) + '），已回退规则引擎</span>' : '');
   if (out.redFlags && out.redFlags.length) box.innerHTML += '<br><span style="color:#b91c1c">危险信号：' + esc(out.redFlags.join('；')) + '</span>';
   if (state.hospitals.length) { toast('AI 已切换为「' + dz.label + '」，正在重算…', false); }
 }
@@ -967,6 +976,13 @@ $('#btnGeo').addEventListener('click', async () => {
 });
 $('#btnRun').addEventListener('click', run);
 $('#btnAI').addEventListener('click', doTriage);
+(function initKeyUI(){
+  const el=$('#llmKey'), st=$('#keyState');
+  function show(){ const k=getLLMKey(); if(st) st.textContent = k ? ('已保存：' + k.slice(0,6) + '…（仅存本机浏览器）') : '未填 Key：将使用内置规则引擎'; if(el) el.value=''; }
+  $('#btnKeySave').addEventListener('click', () => { const v=(el.value||'').trim(); if(!v){ toast('先粘贴 Key', true); return; } try{ localStorage.setItem('gh_llm_key', v); }catch(e){} show(); toast('已保存（仅本机）'); });
+  el.addEventListener('dblclick', () => { try{ localStorage.removeItem('gh_llm_key'); }catch(e){} show(); toast('已清除 Key'); });
+  show();
+})();
 $('#symChips').addEventListener('click', (e) => {
   const c = e.target.closest('.chip'); if (!c) return;
   $('#symptom').value = c.dataset.s; doTriage();
@@ -984,6 +1000,7 @@ $('#btnReset').addEventListener('click', () => {
   $('#summary').innerHTML = ''; $('#tableWrap').innerHTML = '<div class="empty">还没有结果。填好左侧地址后点「开始分析」。</div>';
   const ad = $('#advice'); ad.className = 'empty'; ad.textContent = '分析完成后，这里会给出一句话结论与可执行建议。';
   $('#btnMap').disabled = true; $('#btnCsv').disabled = true; $('#btnCopy').disabled = true;
+  const sb=$('#symptom'); if(sb) sb.value=''; const ab=$('#aiBox'); if(ab){ ab.style.display='none'; ab.textContent=''; }
   setHint(''); setLoading(false);
 });
 $('#btnMap').addEventListener('click', () => { renderMap(); toast('地图已刷新'); });
