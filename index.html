@@ -233,6 +233,16 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
       </div>
 
       <div class="card" style="margin-top:16px">
+        <h2>⑥ 三种交通方式对比（同一地址 · 同一时间窗）</h2>
+        <p class="note" style="margin:0 0 8px">同一个起点、同一个急症与时间窗，分别按 <b>驾车 / 步行 / 骑行</b> 重算到达时间与评分——看看“换个方式去”差多少。</p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="btnModeCmp">对比 驾车/步行/骑行</button>
+          <span class="note" style="margin:0" id="modeCmpNote"></span>
+        </div>
+        <div id="modeCmpWrap" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
         <h2>④ 结论与建议</h2>
         <div id="advice" class="empty">分析完成后，这里会给出一句话结论与可执行建议。</div>
         <div class="foot">
@@ -961,6 +971,44 @@ async function runBatch() {
   toast('批量评分完成：' + rows.length + ' 个地址');
 }
 
+/* ================= 8c. 三种交通方式对比 ================= */
+async function runModeCompare() {
+  if (!state.origin || !state.hospitals.length) { toast('先点一次「开始分析」', true); return; }
+  const note = $('#modeCmpNote'), wrap = $('#modeCmpWrap');
+  note.textContent = '正在分别计算…';
+  $('#btnModeCmp').disabled = true;
+  const modes = ['driving', 'walking', 'bicycling'];
+  const out = [];
+  for (const m of modes) {
+    const res = [];
+    for (const h of state.hospitals) {
+      try { const r = await route(m, state.origin, h); res.push(Object.assign({}, h, { distance: r.distance, duration: r.duration })); }
+      catch (e) { res.push(Object.assign({}, h, { duration: null })); }
+      await new Promise((r) => setTimeout(r, 70));
+    }
+    const sc = scoreOf(res, state.threshold);
+    const inT = res.filter((x) => x.duration != null && x.duration <= state.threshold * 60);
+    const fastest = inT.length ? Math.min.apply(null, inT.map((x) => x.duration)) : null;
+    out.push({ mode: m, score: sc.score, inCount: sc.inCount, fastest: fastest, total: res.length });
+  }
+  const nameOf = { driving: '驾车', walking: '步行', bicycling: '骑行' };
+  const bestScore = Math.max.apply(null, out.map((o) => o.score));
+  let html = '<table><thead><tr><th>交通方式</th><th class="td-num">评分</th><th class="td-num">时间窗内</th><th class="td-num">窗内最快</th><th>判断</th></tr></thead><tbody>';
+  out.forEach((o) => {
+    const lv = state.disease === 'cardiac' ? { text: '需现场急救', cls: 'red' } : levelOf(o.score);
+    html += '<tr' + (o.score === bestScore ? ' style="background:#f0fbfd"' : '') + '><td><b>' + nameOf[o.mode] + '</b>' + (o.score === bestScore ? ' <span class="tag green">最优</span>' : '') + '</td>' +
+      '<td class="td-num"><b>' + o.score + '</b></td>' +
+      '<td class="td-num">' + o.inCount + ' / ' + o.total + '</td>' +
+      '<td class="td-num">' + (o.fastest != null ? fmtMin(o.fastest) : '—') + '</td>' +
+      '<td><span class="tag ' + lv.cls + '">' + lv.text + '</span></td></tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  $('#btnModeCmp').disabled = false;
+  note.textContent = '按「' + diseaseOrDefault(state.disease).label + ' · ' + state.threshold + ' 分钟」重算；' + state.hospitals.length + ' 家医院 × 3 种方式';
+  toast('交通方式对比完成');
+}
+
 /* ================= 9. 事件绑定 ================= */
 $('#btnGeo').addEventListener('click', async () => {
   setHint('');
@@ -990,6 +1038,7 @@ $('#symChips').addEventListener('click', (e) => {
 $('#isoOn').addEventListener('change', () => { if (state.hospitals.length) renderMap(); });
 $('#symptom').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doTriage(); } });
 $('#btnBatch').addEventListener('click', runBatch);
+$('#btnModeCmp').addEventListener('click', runModeCompare);
 $('#btnReset').addEventListener('click', () => {
   state = { origin: null, district: '', nearestEms: null, weather: null, breakdown: null, hospitals: [], mode: 'driving', threshold: 270, disease: 'stroke', score: 0, inCount: 0, outCount: 0, sortKey: 'duration', sortAsc: true, mapImg: null };
   $('#addr').value = '北京市东城区天安门'; $('#lonlat').value = ''; $('#mode').value = 'driving'; $('#limit').value = '8'; $('#disease').value = 'stroke'; $('#threshold').value = '270'; state.disease='stroke'; state.threshold=270; renderDiseaseHint(diseaseOrDefault('stroke'));
@@ -997,6 +1046,7 @@ $('#btnReset').addEventListener('click', () => {
   const amapBox0 = document.getElementById('amapBox'); if (amapBox0) amapBox0.style.display = '';
   const ph0 = document.getElementById('mapPlaceholder'); if (ph0) { ph0.style.display = 'flex'; }
   let sImg = document.querySelector('#mapbox img.staticmap'); if (sImg) sImg.remove();
+  const mw = $('#modeCmpWrap'); if (mw) mw.innerHTML = ''; const mn = $('#modeCmpNote'); if (mn) mn.textContent = '';
   $('#summary').innerHTML = ''; $('#tableWrap').innerHTML = '<div class="empty">还没有结果。填好左侧地址后点「开始分析」。</div>';
   const ad = $('#advice'); ad.className = 'empty'; ad.textContent = '分析完成后，这里会给出一句话结论与可执行建议。';
   $('#btnMap').disabled = true; $('#btnCsv').disabled = true; $('#btnCopy').disabled = true;
