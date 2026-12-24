@@ -98,6 +98,8 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
     <div class="badge-row">
       <span class="pill on">高德 Web 服务 API</span>
       <span class="pill on">JS API 2.0 交互地图</span>
+      <span class="pill">评分可复核</span>
+      <span class="pill">批量对比</span>
       <span class="pill">单文件 · 零构建</span>
     </div>
   </header>
@@ -184,6 +186,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
           <span style="color:var(--muted)">高德 JS API 2.0 · 底图 © 高德地图</span>
         </div>
         <div class="summary" id="summary"></div>
+        <div id="breakdown" style="margin-top:10px"></div>
       </div>
 
       <div class="card" style="margin-top:16px">
@@ -192,10 +195,23 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
       </div>
 
       <div class="card" style="margin-top:16px">
+        <h2>⑤ 批量对比：多个地址一起比（区域可达性评估）</h2>
+        <p class="note" style="margin:0 0 8px">一行一个地址（最多 5 个），按当前急症与时间窗逐点评分 → 排出「急救可达性」名次。适合街道/物业/门店选址做覆盖摸底。</p>
+        <textarea id="batchAddrs" rows="3" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;resize:vertical" placeholder="北京市东城区天安门&#10;北京市西城区西单&#10;北京市朝阳区国贸">北京市东城区天安门
+北京市西城区西单
+北京市朝阳区国贸</textarea>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="btnBatch">批量评分</button>
+          <span class="note" style="margin:0" id="batchNote"></span>
+        </div>
+        <div id="batchWrap" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
         <h2>④ 结论与建议</h2>
         <div id="advice" class="empty">分析完成后，这里会给出一句话结论与可执行建议。</div>
         <div class="foot">
-          说明：本作品用于展示空间智能在「急救可及性」场景下的用法。医院信息来自高德 POI（types=090100|090200：综合医院 / 专科医院），地图由高德 JS API 2.0 渲染（可拖拽/缩放/点击查看医院详情，蓝色折线为阈值内最快路线），
+          说明（v3.0）：本作品用于展示空间智能在「急救可及性」场景下的用法。医院信息来自高德 POI（types=090100|090200：综合医院 / 专科医院），地图由高德 JS API 2.0 渲染（可拖拽/缩放/点击查看医院详情，蓝色折线为阈值内最快路线），
           不含「是否设有急诊科」的官方标注，实际急救请拨打 120。所有调用均在前端完成，不保存任何用户数据。
         </div>
       </div>
@@ -213,6 +229,9 @@ const API4 = 'https://restapi.amap.com/v4';
 let amap = null, amapReady = false, amapLoading = false, mapOverlays = [];
 let state = {
   origin: null,          // {lng,lat,name}
+  district: '',          // 逆地理编码得到的行政区/街道
+  nearestEms: null,      // 最近的急救中心
+  breakdown: null,       // 评分分解 {count, fast, special, penalty}
   hospitals: [],         // [{id,name,lng,lat,addr,tel,distance,duration,level}]
   mode: 'driving',
   threshold: 270,
@@ -295,6 +314,30 @@ async function geocode(address) {
   const g = j.geocodes[0];
   const [lng, lat] = g.location.split(',').map(Number);
   return { lng, lat, name: g.formatted_address || address };
+}
+
+/* ================= 1b. 逆地理编码（拿到行政区 / 街道，写进报告与页头） ================= */
+async function regeo(lng, lat) {
+  try {
+    const url = API + '/geocode/regeo?key=' + AMAP_KEY + '&location=' + lng.toFixed(6) + ',' + lat.toFixed(6) + '&extensions=base';
+    const j = await getJSON(url);
+    const a = j.regeocode && j.regeocode.addressComponent;
+    if (!a) return '';
+    const parts = [a.province, a.city === '[]' ? '' : a.city, a.district, a.township && a.township !== '[]' ? a.township : ''].filter(Boolean);
+    return parts.join(' ');
+  } catch (e) { return ''; }
+}
+
+/* ================= 1c. 最近急救中心（120 调度归属，补充信息） ================= */
+async function nearestEms(lng, lat) {
+  try {
+    const url = API + '/place/around?key=' + AMAP_KEY + '&location=' + lng.toFixed(6) + ',' + lat.toFixed(6)
+      + '&types=090000&keywords=' + encodeURIComponent('急救中心') + '&radius=20000&offset=1&page=1&extensions=base&sortrule=distance';
+    const j = await getJSON(url);
+    const p = (j.pois || [])[0];
+    if (!p) return null;
+    return { name: p.name, addr: Array.isArray(p.address) ? '' : (p.address || ''), tel: Array.isArray(p.tel) ? '' : (p.tel || ''), distance: Number(p.distance) || 0 };
+  } catch (e) { return null; }
 }
 
 /* ================= 2. POI 搜索（周边医院） ================= */
@@ -420,7 +463,7 @@ function scoreOf(hospitals, threshold) {
   }
   s -= Math.min(20, outT.length * 2);                       // ③ 超时每家 −2（封顶 −20）
   s = Math.max(0, Math.min(100, s));
-  return { score: s, inCount: inT.length, outCount: outT.length, fastestRatio: fastestRatio };
+  return { score: s, inCount: inT.length, outCount: outT.length, fastestRatio: fastestRatio, breakdown: { count: Math.min(36, inT.length * 6), fast: (fastestRatio == null ? 0 : (fastestRatio <= 0.10 ? 34 : fastestRatio <= 0.20 ? 28 : fastestRatio <= 0.35 ? 22 : fastestRatio <= 0.5 ? 16 : fastestRatio <= 0.75 ? 10 : 4)), special: (inT.some((h) => h.special) ? 15 : (inT.some((h) => h.level === '三甲' || h.level === '综合') ? 8 : 0)), penalty: Math.min(20, outT.length * 2) } };
 }
 function levelOf(score) {
   if (score >= 80) return { text: '优秀', cls: 'green' };
@@ -441,6 +484,26 @@ function renderSummary() {
     '<div class="stat"><b>' + inCount + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>' + state.threshold + ' 分钟时间窗内可达</span></div>' +
     '<div class="stat"><b>' + (fastest != null ? Math.round(fastest / 60) : '—') + '<small style="font-size:12px;color:var(--muted)"> 分钟</small></b><span>阈值内最快（' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + '）</span></div>' +
     '<div class="stat"><b>' + state.hospitals.length + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>周边候选（8km 内）</span></div>';
+  if (state.district) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-2px">起点归属：' + esc(state.district) + (state.nearestEms ? ' ｜ 最近急救中心：' + esc(state.nearestEms.name) + '（' + fmtKm(state.nearestEms.distance) + (state.nearestEms.tel ? ' · ' + esc(state.nearestEms.tel) : '') + '）' : '') + '</div>');
+}
+
+function renderBreakdown() {
+  const el = $('#breakdown');
+  if (!el) return;
+  const b = state.breakdown;
+  if (!b) { el.innerHTML = ''; return; }
+  const row = (name, val, max, tone, hint) =>
+    '<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px">' +
+      '<span style="width:150px;color:var(--muted);flex:0 0 150px">' + name + (hint ? ' <span style="color:#94a3b8">' + hint + '</span>' : '') + '</span>' +
+      '<span style="flex:1;background:#eef4f6;border-radius:6px;height:8px;overflow:hidden"><span style="display:block;height:100%;width:' + Math.max(0, Math.min(100, val / max * 100)) + '%;background:' + tone + '"></span></span>' +
+      '<b style="width:52px;text-align:right;flex:0 0 52px">' + (val < 0 ? val : '+' + val) + '</b></div>';
+  el.innerHTML = '<div style="border-top:1px dashed var(--line);padding-top:8px">' +
+    '<div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">评分分解（公开可复核，满分 100）</div>' +
+    row('① 时间窗内医院数', b.count, 36, '#0e7490', '×6，封顶 36') +
+    row('② 最快到达/时间窗', b.fast, 34, '#0891b2', '≤10% / 20% / 35% / 50% / 75% 分档') +
+    row('③ 专病中心 / 三甲', b.special, 15, '#059669', '专病中心 +15，否则三甲/综合 +8') +
+    row('④ 超时扣分', -b.penalty, 20, '#dc2626', '每家 −2，封顶 −20') +
+    '</div>';
 }
 
 function renderTable() {
@@ -646,16 +709,22 @@ async function run() {
       await new Promise((r) => setTimeout(r, 120));   // 轻微限速，避免 QPS 超限
     }
 
+    const dist = await regeo(origin.lng, origin.lat);
+    const ems = await nearestEms(origin.lng, origin.lat);
+    origin.district = dist;
+
     state.origin = origin;
+    state.district = dist;
+    state.nearestEms = ems;
     state.mode = mode;
     state.disease = disease;
     state.threshold = threshold;
     state.hospitals = results;
     const sc = scoreOf(results, threshold);
-    state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount;
+    state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; state.breakdown = sc.breakdown;
     state.sortKey = 'duration'; state.sortAsc = true;
 
-    renderSummary(); renderTable(); renderAdvice(); renderMap();
+    renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap();
     $('#btnMap').disabled = false; $('#btnCsv').disabled = false; $('#btnCopy').disabled = false;
 
     setLoading(false);
@@ -692,12 +761,55 @@ function copyReport() {
   let t = '【急救时间窗 · 可达性报告】\n';
   t += '起点：' + state.origin.name + '（' + state.origin.lng.toFixed(5) + ',' + state.origin.lat.toFixed(5) + '）\n';
   t += '急症：' + diseaseOrDefault(state.disease).label + ' ｜ 交通方式：' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + ' ｜ 时间窗：' + state.threshold + ' 分钟\n';
-  t += '可达性评分：' + state.score + ' / 100（' + lv.text + '） ｜ 阈值内 ' + inT.length + ' 家 / 共 ' + state.hospitals.length + ' 家\n\n';
+  t += '可达性评分：' + state.score + ' / 100（' + lv.text + '） ｜ 阈值内 ' + inT.length + ' 家 / 共 ' + state.hospitals.length + ' 家\n';
+  if (state.district) t += '起点归属：' + state.district + (state.nearestEms ? ' ｜ 最近急救中心：' + state.nearestEms.name + '（' + fmtKm(state.nearestEms.distance) + '）' : '') + '\n';
+  if (state.breakdown) { const b = state.breakdown; t += '评分分解：时间窗内 +' + b.count + ' / 最快到达 +' + b.fast + ' / 专病中心或三甲 +' + b.special + ' / 超时 −' + b.penalty + '\n'; }
+  t += '\n';
   t += '按到达时间排序：\n';
   state.hospitals.slice().sort((a, b) => (a.duration == null ? 1e12 : a.duration) - (b.duration == null ? 1e12 : b.duration))
     .forEach((h, i) => { t += (i + 1) + '. ' + h.name + (h.level !== '其他' ? '（' + h.level + '）' : '') + ' — ' + (h.duration == null ? '未算出' : Math.round(h.duration / 60) + ' 分钟') + ' / ' + fmtKm(h.distance) + '\n'; });
   t += '\n数据来源：高德开放平台 Web 服务 API（地理编码 / POI 搜索 / 路径规划）+ 静态地图。仅作可达性示意，非医疗建议。';
   return t;
+}
+
+/* ================= 8b. 批量对比：多地址评分排行 ================= */
+async function runBatch() {
+  const raw = ($('#batchAddrs').value || '').split(/\n/).map((x) => x.trim()).filter(Boolean).slice(0, 5);
+  if (!raw.length) { toast('先填至少一个地址', true); return; }
+  const mode = $('#mode').value, disease = $('#disease').value || 'stroke', dz = diseaseOrDefault(disease);
+  const threshold = Number($('#threshold').value) || dz.window;
+  const wrap = $('#batchWrap');
+  wrap.innerHTML = '<div class="empty">正在逐个评分（' + raw.length + ' 个地址）…</div>';
+  $('#btnBatch').disabled = true;
+  const rows = [];
+  for (let i = 0; i < raw.length; i++) {
+    $('#batchNote').textContent = '进度 ' + (i + 1) + ' / ' + raw.length + '：' + raw[i];
+    try {
+      const o = await geocode(raw[i]);
+      const hosp = await searchHospitals(o.lng, o.lat, 8, dz.keyword);
+      const res = [];
+      for (let j = 0; j < hosp.length; j++) {
+        try { const r = await route(mode, o, hosp[j]); res.push(Object.assign({}, hosp[j], { distance: r.distance, duration: r.duration })); }
+        catch (e) { res.push(Object.assign({}, hosp[j], { duration: null })); }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const sc = scoreOf(res, threshold);
+      rows.push({ addr: raw[i], name: o.name, score: sc.score, inCount: sc.inCount, total: res.length, dz });
+    } catch (e) {
+      rows.push({ addr: raw[i], name: raw[i], score: null, err: (e.message || '失败').slice(0, 26) });
+    }
+  }
+  rows.sort((a, b) => (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score));
+  let html = '<table><thead><tr><th>#</th><th>地址</th><th class="td-num">评分</th><th class="td-num">时间窗内</th><th class="td-num">候选</th><th>等级</th></tr></thead><tbody>';
+  rows.forEach((r, i) => {
+    const lv = r.score == null ? { text: '失败', cls: 'red' } : (disease === 'cardiac' ? { text: '需现场急救', cls: 'red' } : levelOf(r.score));
+    html += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + (r.err ? '<div style="font-size:12px;color:var(--red,#dc2626)">' + esc(r.err) + '</div>' : '') + '</td><td class="td-num"><b>' + (r.score == null ? '—' : r.score) + '</b></td><td class="td-num">' + (r.inCount == null ? '—' : r.inCount + ' 家') + '</td><td class="td-num">' + (r.total == null ? '—' : r.total) + '</td><td><span class="tag ' + lv.cls + '">' + lv.text + '</span></td></tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  $('#btnBatch').disabled = false;
+  $('#batchNote').textContent = '按「' + dz.label + ' · ' + threshold + ' 分钟」评分；已按分数从高到低排序';
+  toast('批量评分完成：' + rows.length + ' 个地址');
 }
 
 /* ================= 9. 事件绑定 ================= */
@@ -714,8 +826,9 @@ $('#btnGeo').addEventListener('click', async () => {
   } catch (e) { setLoading(false); setHint(e.message || String(e)); }
 });
 $('#btnRun').addEventListener('click', run);
+$('#btnBatch').addEventListener('click', runBatch);
 $('#btnReset').addEventListener('click', () => {
-  state = { origin: null, hospitals: [], mode: 'driving', threshold: 270, disease: 'stroke', score: 0, inCount: 0, outCount: 0, sortKey: 'duration', sortAsc: true, mapImg: null };
+  state = { origin: null, district: '', nearestEms: null, breakdown: null, hospitals: [], mode: 'driving', threshold: 270, disease: 'stroke', score: 0, inCount: 0, outCount: 0, sortKey: 'duration', sortAsc: true, mapImg: null };
   $('#addr').value = '北京市东城区天安门'; $('#lonlat').value = ''; $('#mode').value = 'driving'; $('#limit').value = '8'; $('#disease').value = 'stroke'; $('#threshold').value = '270'; state.disease='stroke'; state.threshold=270; renderDiseaseHint(diseaseOrDefault('stroke'));
   clearMap();
   const amapBox0 = document.getElementById('amapBox'); if (amapBox0) amapBox0.style.display = '';
@@ -742,7 +855,7 @@ $('#disease').addEventListener('change', () => {
   const dz = diseaseOrDefault($('#disease').value);
   $('#threshold').value = String(dz.window);
   renderDiseaseHint(dz);
-  if (state.hospitals.length) { state.threshold = dz.window; state.disease = $('#disease').value; const sc = scoreOf(state.hospitals, state.threshold); state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; renderSummary(); renderTable(); renderAdvice(); renderMap(); }
+  if (state.hospitals.length) { state.threshold = dz.window; state.disease = $('#disease').value; const sc = scoreOf(state.hospitals, state.threshold); state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap(); }
 });
 function renderDiseaseHint(dz) {
   const el = $('#diseaseHint');
@@ -752,7 +865,7 @@ function renderDiseaseHint(dz) {
 }
 $('#threshold').addEventListener('change', () => {
   state.threshold = Number($('#threshold').value) || diseaseOrDefault(state.disease).window;
-  if (state.hospitals.length) { const sc = scoreOf(state.hospitals, state.threshold); state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; renderSummary(); renderTable(); renderAdvice(); renderMap(); }
+  if (state.hospitals.length) { const sc = scoreOf(state.hospitals, state.threshold); state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap(); }
 });
 $('#mode').addEventListener('change', () => { if (state.hospitals.length) run(); });
 $('#limit').addEventListener('change', () => { if (state.hospitals.length) run(); });
