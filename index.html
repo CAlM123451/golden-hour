@@ -139,6 +139,19 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
           </select>
         </div>
       </div>
+      <label for="symptom">② 症状描述 → AI 判急症（可选，也可以直接选下面的类型）</label>
+      <div class="row">
+        <input id="symptom" type="text" placeholder="如：胸骨后压榨性疼痛 20 分钟，大汗淋漓">
+        <button class="btn primary" id="btnAI" style="flex:0 0 96px">AI 分诊</button>
+      </div>
+      <div class="chips" id="symChips">
+        <span class="chip" data-s="胸骨后压榨性疼痛20分钟，伴大汗、恶心">胸痛大汗</span>
+        <span class="chip" data-s="突发口角歪斜、右侧肢体无力，说话含糊 1 小时">口角歪斜</span>
+        <span class="chip" data-s="车祸致左上肢开放性骨折，活动性出血，意识模糊">车祸出血</span>
+        <span class="chip" data-s="患者突然倒地，呼之不应，没有呼吸">倒地无呼吸</span>
+      </div>
+      <div id="aiBox" class="hint" style="display:none"></div>
+
       <label for="disease">急症类型（决定时间窗与目标中心）</label>
       <select id="disease">
         <option value="stroke">卒中（缺血性）· 溶栓时间窗 4.5 小时 / 取栓 6 小时</option>
@@ -146,6 +159,9 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
         <option value="trauma">严重创伤 · 黄金 1 小时</option>
         <option value="cardiac">心脏骤停 · 黄金 4 分钟</option>
       </select>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:10px;cursor:pointer">
+        <input type="checkbox" id="isoOn" checked style="width:16px;height:16px;flex:0 0 16px"> <span style="font-weight:400;color:var(--ink)">在地图上显示「时间窗等时圈」（按本次实测车速估算）</span>
+      </label>
       <label for="threshold">判定阈值（分钟，会按急症自动填）</label>
       <select id="threshold">
         <option value="4">4 分钟</option>
@@ -185,6 +201,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
           <span><i class="pinC"></i>超时</span>
           <span style="color:var(--muted)">高德 JS API 2.0 · 底图 © 高德地图</span>
         </div>
+        <div id="isoNote" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
         <div class="summary" id="summary"></div>
         <div id="breakdown" style="margin-top:10px"></div>
       </div>
@@ -306,6 +323,85 @@ const DISEASES = {
 };
 function diseaseOrDefault(d) { return DISEASES[d] || DISEASES.stroke; }
 
+/* ================= AI 分诊（规则引擎 + 可选 DeepSeek） ================= */
+// 规则引擎：症状关键词 → 急症类型（离线可用，0 依赖）
+const TRIAGE_RULES = [
+  { d: 'cardiac', words: ['倒地', '呼之不应', '没有呼吸', '无呼吸', '不呼吸', '心跳骤停', '无脉搏', '突然晕倒', '摸不到脉搏'], tip: '意识丧失 + 无正常呼吸 → 心脏骤停，立即 CPR + AED' },
+  { d: 'stroke', words: ['口角歪斜', '口歪', '嘴歪', '一侧肢体无力', '单侧无力', '手臂麻木', '说话含糊', '说话不清', '言语不清', '失语', '偏瘫', '口齿不清', '看东西重影', '吞咽困难'], tip: '口角歪斜 / 单侧无力 / 说话不清 → 卒中（中风120）' },
+  { d: 'mi', words: ['胸痛', '胸骨后', '压榨', '压榨性', '胸闷', '大汗', '濒死感', '心前区', '放射到左肩', '左肩背痛', '牙疼', '上腹痛伴大汗'], tip: '胸骨后压榨性疼痛 / 伴大汗恶心 → 急性心肌梗死（STEMI）' },
+  { d: 'trauma', words: ['车祸', '摔伤', '跌落', '骨折', '出血', '外伤', '刀伤', '撞伤', '高处坠落', '烧伤', '电击', '溺水', '大出血', '开放性'], tip: '外伤 / 大量出血 → 严重创伤（白金10分钟 + 黄金1小时）' }
+];
+function triageByRule(text) {
+  const t = (text || '').trim();
+  if (!t) return null;
+  let best = null, bestScore = 0;
+  TRIAGE_RULES.forEach((r) => {
+    let score = 0; const hit = [];
+    r.words.forEach((w) => { if (t.indexOf(w) >= 0) { score += w.length >= 3 ? 2 : 1; hit.push(w); } });
+    if (score > bestScore) { bestScore = score; best = { disease: r.d, tip: r.tip, hit: hit, confidence: Math.min(0.95, 0.5 + score * 0.1) }; }
+  });
+  return best ? best : null;
+}
+
+// 可选：DeepSeek（用户自备 key，存 localStorage，不进代码）
+function getLLMKey() { try { return localStorage.getItem('gh_llm_key') || ''; } catch (e) { return ''; } }
+async function triageByLLM(text) {
+  const key = getLLMKey();
+  if (!key) return null;
+  const sys = '你是急诊分诊助手。根据主诉判断最可能的急症类型，只输出JSON：{"disease":"stroke|mi|trauma|cardiac","confidence":0-1,"reason":"一句话依据","redFlags":["危险信号"]}。不确定时 disease 给空字符串。';
+  const r = await fetch('https://api.deepseek.com/chat/completions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+    body: JSON.stringify({ model: 'deepseek-chat', temperature: 0.1, max_tokens: 220, messages: [{ role: 'system', content: sys }, { role: 'user', content: text }] })
+  });
+  if (!r.ok) throw new Error('DeepSeek HTTP ' + r.status);
+  const j = await r.json();
+  const c = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+  const m = c.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('AI 返回不是 JSON');
+  const o = JSON.parse(m[0]);
+  if (!o.disease || !DISEASES[o.disease]) throw new Error('AI 未给出有效急症类型');
+  return { disease: o.disease, confidence: Number(o.confidence) || 0.8, reason: o.reason || '', redFlags: o.redFlags || [], source: 'llm' };
+}
+
+async function doTriage() {
+  const text = ($('#symptom').value || '').trim();
+  const box = $('#aiBox');
+  box.style.display = 'block';
+  if (!text) { box.style.color = '#dc2626'; box.textContent = '先写一句主诉（如：胸骨后压榨性疼痛 20 分钟，大汗）'; return; }
+  const rule = triageByRule(text);
+  box.style.color = 'var(--muted)';
+  box.textContent = '正在分诊…';
+  let res = null, src = '';
+  try {
+    if (getLLMKey()) { res = await triageByLLM(text); src = 'llm'; }
+  } catch (e) { src = 'rule-fallback'; }
+  let out;
+  if (res) out = res;
+  else if (rule) out = { disease: rule.disease, confidence: rule.confidence, reason: rule.tip, hit: rule.hit, source: 'rule' };
+  else {
+    box.style.color = '#b45309';
+    box.innerHTML = '未匹配到明确急症 —— 建议先拨 <b>120</b>；或直接手动选择下面的急症类型。';
+    return;
+  }
+  const dz = diseaseOrDefault(out.disease);
+  // 自动切换急症类型 + 阈值
+  $('#disease').value = out.disease;
+  $('#threshold').value = String(dz.window);
+  renderDiseaseHint(dz);
+  if (state.hospitals.length) {
+    state.disease = out.disease; state.threshold = dz.window;
+    const sc = scoreOf(state.hospitals, state.threshold);
+    state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; state.breakdown = sc.breakdown;
+    renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap();
+  }
+  box.style.color = 'var(--ink)';
+  box.innerHTML = '<b>AI 分诊结果：' + dz.label + '</b>（' + (src === 'llm' ? 'DeepSeek' : '规则引擎') + ' · 置信度 ' + Math.round((out.confidence || 0.8) * 100) + '%）<br>' +
+    esc(out.reason || dz.rule) + '<br>→ 已切换急症为「' + dz.label + '」，时间窗自动设为 <b>' + dz.window + ' 分钟</b>，目标 <b>' + dz.center + '</b>' +
+    (out.hit && out.hit.length ? '<br><span style="color:var(--muted)">命中关键词：' + esc(out.hit.join('、')) + '</span>' : '');
+  if (out.redFlags && out.redFlags.length) box.innerHTML += '<br><span style="color:#b91c1c">危险信号：' + esc(out.redFlags.join('；')) + '</span>';
+  if (state.hospitals.length) { toast('AI 已切换为「' + dz.label + '」，正在重算…', false); }
+}
+
 /* ================= 1. 地理编码 ================= */
 async function geocode(address) {
   const url = API + '/geocode/geo?key=' + AMAP_KEY + '&address=' + encodeURIComponent(address) + '&output=JSON';
@@ -323,7 +419,7 @@ async function regeo(lng, lat) {
     const j = await getJSON(url);
     const a = j.regeocode && j.regeocode.addressComponent;
     if (!a) return '';
-    const parts = [a.province, a.city === '[]' ? '' : a.city, a.district, a.township && a.township !== '[]' ? a.township : ''].filter(Boolean);
+    const parts = [a.province, a.city === '[]' ? '' : a.city, a.district, a.township && a.township !== '[]' ? a.township : ''].filter(Boolean).filter((x) => String(x).trim());
     return parts.join(' ');
   } catch (e) { return ''; }
 }
@@ -484,7 +580,7 @@ function renderSummary() {
     '<div class="stat"><b>' + inCount + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>' + state.threshold + ' 分钟时间窗内可达</span></div>' +
     '<div class="stat"><b>' + (fastest != null ? Math.round(fastest / 60) : '—') + '<small style="font-size:12px;color:var(--muted)"> 分钟</small></b><span>阈值内最快（' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + '）</span></div>' +
     '<div class="stat"><b>' + state.hospitals.length + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>周边候选（8km 内）</span></div>';
-  if (state.district) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-2px">起点归属：' + esc(state.district) + (state.nearestEms ? ' ｜ 最近急救中心：' + esc(state.nearestEms.name) + '（' + fmtKm(state.nearestEms.distance) + (state.nearestEms.tel ? ' · ' + esc(state.nearestEms.tel) : '') + '）' : '') + '</div>');
+  if (state.district) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-2px">起点归属：' + esc(state.district) + (state.nearestEms ? ' ｜ 最近急救中心：' + esc(state.nearestEms.name) + '（' + fmtKm(state.nearestEms.distance) + (state.nearestEms.tel ? ' · ' + esc(state.nearestEms.tel) : '') + '）' : '') + (state.weather ? ' ｜ 今日天气：' + esc(state.weather.day) + ' ' + esc(state.weather.tmin) + '~' + esc(state.weather.tmax) + '℃（高德 MCP）' : '') + '</div>');
 }
 
 function renderBreakdown() {
@@ -563,6 +659,34 @@ function renderAdvice() {
   el.innerHTML = html;
 }
 
+/* ================= 等时圈：按本次实测的平均车速估算“时间窗内能到多远” ================= */
+function avgSpeedKmh(hospitals, mode) {
+  const ok = hospitals.filter((h) => h.duration != null && h.distance != null && h.duration > 0);
+  if (!ok.length) return { speed: mode === 'walking' ? 4.5 : mode === 'bicycling' ? 14 : 25, src: 'default' };
+  // 用「距离/耗时」的 P75（75 分位）：避免个别极慢路线把平均拉低，更接近“多数情况下能跑多快”
+  const sp = ok.map((h) => (h.distance / 1000) / (h.duration / 3600)).sort((a, b) => a - b);
+  const i = Math.min(sp.length - 1, Math.floor(sp.length * 0.75));
+  return { speed: Math.max(3, Math.min(90, sp[i])), src: 'measured', n: ok.length, p: 'P75' };
+}
+
+function drawIsochrone() {
+  if (!amap || !state.origin || !state.hospitals.length) return;
+  if ($('#isoOn') && !$('#isoOn').checked) return;
+  const o = state.origin;
+  const s = avgSpeedKmh(state.hospitals, state.mode);
+  const radiusM = Math.min(20000, Math.max(300, s.speed * (state.threshold / 60) * 1000));
+  const circle = new AMap.Circle({
+    center: [o.lng, o.lat], radius: radiusM,
+    strokeColor: '#0e7490', strokeOpacity: 0.55, strokeWeight: 2,
+    strokeStyle: 'dashed', fillColor: '#0e7490', fillOpacity: 0.06, zIndex: 2
+  });
+  mapOverlays.push(circle);
+  amap.add(circle);
+  // 图例文字
+  const el = document.getElementById('isoNote');
+  if (el) el.textContent = '等时圈：按实测车速 ' + s.speed.toFixed(1) + ' km/h（' + (s.src === 'measured' ? 'P75，' + s.n + ' 条路线' : '默认') + '）估算，' + state.threshold + ' 分钟约 ' + (radiusM / 1000).toFixed(1) + ' km';
+}
+
 /* ===== AMap JS API 2.0 交互地图（真实可拖拽/缩放） ===== */
 function ensureAMap(cb) {
   if (amapReady) { cb(); return; }
@@ -631,6 +755,7 @@ function drawOnAMap() {
 
     if (outT.length) pts.push(...outT.map((h) => [h.lng, h.lat]));
     amap.add(mapOverlays);
+    drawIsochrone();
     try { amap.setFitView(mapOverlays.filter((x) => x.getPath || x.getCenter), false, [40, 40, 40, 40], 15); } catch (e) { amap.setCenter([o.lng, o.lat]); amap.setZoom(13); }
   });
 }
@@ -711,10 +836,14 @@ async function run() {
 
     const dist = await regeo(origin.lng, origin.lat);
     const ems = await nearestEms(origin.lng, origin.lat);
+    let wx = null;
+    try { const parts = (dist || '').split(' ').map((x) => x.trim()).filter(Boolean); const city = parts[0] || ''; if (city) wx = await fetchWeather(city); } catch (e) { wx = null; }
     origin.district = dist;
+    origin.weather = wx;
 
     state.origin = origin;
     state.district = dist;
+    state.weather = wx;
     state.nearestEms = ems;
     state.mode = mode;
     state.disease = disease;
@@ -772,6 +901,38 @@ function copyReport() {
   return t;
 }
 
+/* ================= 7b. 高德 MCP（天气 / IP 定位，浏览器直连官方 MCP 端点） ================= */
+async function mcpCall(name, args) {
+  const r = await fetch('https://mcp.amap.com/mcp?key=' + AMAP_KEY, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now() % 1e9, method: 'tools/call', params: { name: name, arguments: args || {} } })
+  });
+  if (!r.ok) throw new Error('MCP HTTP ' + r.status);
+  const text = await r.text();
+  let obj;
+  try { obj = JSON.parse(text); } catch (e) {
+    const lines = text.split('\n').filter((l) => l.indexOf('data:') === 0).map((l) => l.slice(5).trim());
+    for (let i = lines.length - 1; i >= 0; i--) { try { obj = JSON.parse(lines[i]); break; } catch (e2) {} }
+  }
+  if (!obj) throw new Error('MCP 返回无法解析');
+  if (obj.error) throw new Error(obj.error.message || 'MCP error');
+  const c = obj.result && obj.result.content && obj.result.content[0];
+  if (!c || !c.text) throw new Error('MCP 返回为空');
+  return c.text;
+}
+
+async function fetchWeather(city) {
+  const txt = await mcpCall('maps_weather', { city: city });
+  const j = JSON.parse(txt);
+  const f = (j.forecasts || [])[0] || {};
+  return { city: j.city, date: f.date, day: f.dayweather, night: f.nightweather, tmax: f.daytemp, tmin: f.nighttemp, wind: (f.daywind || '') + (f.daypower || '') };
+}
+
+async function fetchIpCity() {
+  const txt = await mcpCall('maps_ip_location', { ip: '' });
+  return txt;
+}
+
 /* ================= 8b. 批量对比：多地址评分排行 ================= */
 async function runBatch() {
   const raw = ($('#batchAddrs').value || '').split(/\n/).map((x) => x.trim()).filter(Boolean).slice(0, 5);
@@ -826,9 +987,16 @@ $('#btnGeo').addEventListener('click', async () => {
   } catch (e) { setLoading(false); setHint(e.message || String(e)); }
 });
 $('#btnRun').addEventListener('click', run);
+$('#btnAI').addEventListener('click', doTriage);
+$('#symChips').addEventListener('click', (e) => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  $('#symptom').value = c.dataset.s; doTriage();
+});
+$('#isoOn').addEventListener('change', () => { if (state.hospitals.length) renderMap(); });
+$('#symptom').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doTriage(); } });
 $('#btnBatch').addEventListener('click', runBatch);
 $('#btnReset').addEventListener('click', () => {
-  state = { origin: null, district: '', nearestEms: null, breakdown: null, hospitals: [], mode: 'driving', threshold: 270, disease: 'stroke', score: 0, inCount: 0, outCount: 0, sortKey: 'duration', sortAsc: true, mapImg: null };
+  state = { origin: null, district: '', nearestEms: null, weather: null, breakdown: null, hospitals: [], mode: 'driving', threshold: 270, disease: 'stroke', score: 0, inCount: 0, outCount: 0, sortKey: 'duration', sortAsc: true, mapImg: null };
   $('#addr').value = '北京市东城区天安门'; $('#lonlat').value = ''; $('#mode').value = 'driving'; $('#limit').value = '8'; $('#disease').value = 'stroke'; $('#threshold').value = '270'; state.disease='stroke'; state.threshold=270; renderDiseaseHint(diseaseOrDefault('stroke'));
   clearMap();
   const amapBox0 = document.getElementById('amapBox'); if (amapBox0) amapBox0.style.display = '';
