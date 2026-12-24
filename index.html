@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>黄金一小时 · 急诊可达性地图</title>
+<style>
+:root{
+  --bg:#f4f8fa; --card:#ffffff; --ink:#0f2733; --muted:#5b7787; --line:#d8e7ee;
+  --primary:#0e7490; --primary-2:#0891b2; --ok:#059669; --warn:#d97706; --bad:#dc2626;
+  --shadow:0 10px 30px rgba(12,66,84,.10);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.55}
+a{color:var(--primary)}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 20px 28px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+h1{margin:0;font-size:26px;letter-spacing:.5px}
+h1 small{display:block;font-size:13px;font-weight:400;color:var(--muted);letter-spacing:0;margin-top:4px}
+.badge-row{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--muted)}
+.pill.on{background:#e6f6f9;border-color:#a5d8e3;color:#0b6b82}
+.layout{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;align-items:start}
+.layout>*{min-width:0}
+.card{min-width:0}
+@media(max-width:980px){.layout{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px;min-width:0;max-width:100%}
+.card h2{margin:0 0 10px;font-size:15px;letter-spacing:.3px}
+label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px;font-weight:700}
+label:first-of-type{margin-top:0}
+input,select{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 11px;font-size:14px;background:#fff;color:var(--ink);outline:none}
+input:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(14,116,144,.15)}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.btn{height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;padding:0 14px}
+.btn:hover{border-color:var(--primary);color:var(--primary)}
+.btn.primary{background:linear-gradient(135deg,#0e7490,#0891b2);border-color:#0e7490;color:#fff}
+.btn.primary:hover{filter:brightness(1.06);color:#fff}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{border:1px solid var(--line);border-radius:999px;background:#f7fbfc;color:var(--muted);font-size:12px;padding:3px 10px;cursor:pointer}
+.chip:hover{border-color:var(--primary);color:var(--primary)}
+.note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
+.hint{font-size:12px;color:var(--bad);margin-top:8px;display:none}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.toolbar .btn{height:34px;font-size:13px;padding:0 11px}
+.mapbox{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#eef4f6}
+.mapbox img{display:block;width:100%;height:auto;min-height:280px;object-fit:cover}
+@media(max-width:640px){.mapbox img{min-height:200px}.stat b{font-size:19px}}
+.mapbox .placeholder{padding:60px 20px;text-align:center;color:var(--muted)}
+.legend{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;display:flex;gap:12px;align-items:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+@keyframes pulseA{0%{box-shadow:0 0 0 0 rgba(14,116,144,.55)}100%{box-shadow:0 0 0 16px rgba(14,116,144,0)}}
+.pinA{display:inline-block;width:14px;height:14px;border-radius:50%;background:#0e7490;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);animation:pulseA 1.6s infinite;vertical-align:-2px}
+.pinB{display:inline-block;width:11px;height:11px;border-radius:50%;background:#dc2626;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);vertical-align:-1px}
+.pinC{display:inline-block;width:11px;height:11px;border-radius:50%;background:#d97706;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);vertical-align:-1px}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 4px}
+@media(max-width:980px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fbfdfe}
+.stat b{display:block;font-size:22px;line-height:1.2}
+.stat span{font-size:12px;color:var(--muted)}
+.tone-ok b{color:var(--ok)} .tone-warn b{color:var(--warn)} .tone-bad b{color:var(--bad)}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:700;background:#f7fbfc}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--primary)}
+td.name{white-space:normal;min-width:170px;font-weight:700}
+.td-num{text-align:right}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+.tag.green{background:#e7f6ee;color:#047857}
+.tag.amber{background:#fdf1de;color:#b45309}
+.tag.red{background:#fde8e8;color:#b91c1c}
+.empty{padding:26px 10px;text-align:center;color:var(--muted)}
+#tableWrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.foot{margin-top:14px;font-size:12px;color:var(--muted);line-height:1.7}
+.foot code{background:#eef4f6;padding:1px 5px;border-radius:4px}
+.loading{display:none;align-items:center;gap:8px;color:var(--primary);font-size:13px;margin-top:8px}
+.loading.show{display:flex}
+.spin{width:14px;height:14px;border:2px solid #b6dfe8;border-top-color:var(--primary);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>黄金一小时 · 急诊可达性地图<small>输入一个地址 → 高德找周边急诊医院 → 算出到达时间 → 给出可达性评分</small></h1>
+    <div class="badge-row">
+      <span class="pill on">高德 Web 服务 API</span>
+      <span class="pill on">静态地图 Staticmap</span>
+      <span class="pill">单文件 · 零构建</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- 左侧输入 -->
+    <section class="card" aria-label="查询条件">
+      <h2>① 查询条件</h2>
+      <label for="addr">起点地址（或手动填经纬度）</label>
+      <div class="row">
+        <input id="addr" type="text" placeholder="如：北京市东城区天安门 / 皖南医学院" value="北京市东城区天安门">
+        <button class="btn primary" id="btnGeo" style="flex:0 0 88px">定位</button>
+      </div>
+      <div class="chips" id="chips">
+        <span class="chip" data-a="北京市东城区天安门">天安门</span>
+        <span class="chip" data-a="上海市人民广场">人民广场</span>
+        <span class="chip" data-a="广州市北京路">北京路</span>
+        <span class="chip" data-a="成都市春熙路">春熙路</span>
+      </div>
+      <label for="lonlat">经纬度（自动回填，也可手填：经度,纬度）</label>
+      <input id="lonlat" type="text" placeholder="116.397463,39.909187">
+      <div class="row">
+        <div>
+          <label for="mode">交通方式</label>
+          <select id="mode">
+            <option value="driving">驾车</option>
+            <option value="walking">步行</option>
+            <option value="bicycling">骑行</option>
+          </select>
+        </div>
+        <div>
+          <label for="limit">每家取前</label>
+          <select id="limit">
+            <option value="8">8 家</option>
+            <option value="12">12 家</option>
+            <option value="16">16 家</option>
+          </select>
+        </div>
+      </div>
+      <label for="threshold">“黄金”阈值（分钟）</label>
+      <select id="threshold">
+        <option value="15">15 分钟</option>
+        <option value="30" selected>30 分钟</option>
+        <option value="45">45 分钟</option>
+      </select>
+      <div style="margin-top:14px;display:flex;gap:8px">
+        <button class="btn primary" id="btnRun" style="flex:1">开始分析</button>
+        <button class="btn" id="btnReset">重置</button>
+      </div>
+      <div class="loading" id="loading"><span class="spin"></span><span id="loadingText">正在调用高德接口…</span></div>
+      <div class="hint" id="hint"></div>
+      <p class="note">数据来源：高德开放平台 Web 服务 API（地理编码 / POI 周边搜索 / 路径规划）+ 静态地图。<br>评分规则（满分 100）：① 阈值内每家医院 +8 分（封顶 40）；② 阈值内最快到达 ≤30 分钟起评，每多 1 分钟 −1；③ 15 分钟内有三甲 +15 / 有综合或三甲 +8；④ 超时每家 −2（最多 −20）。</p>
+    </section>
+
+    <!-- 右侧结果 -->
+    <section>
+      <div class="card">
+        <div class="toolbar">
+          <h2 style="margin:0;flex:1">② 可达性地图</h2>
+          <button class="btn" id="btnMap" disabled>刷新地图</button>
+          <button class="btn" id="btnCsv" disabled>导出 CSV</button>
+          <button class="btn" id="btnCopy" disabled>复制报告</button>
+        </div>
+        <div class="mapbox" id="mapbox">
+          <div class="placeholder" id="mapPlaceholder">点击左侧「开始分析」，地图会显示起点（蓝色）与周边急诊医院（红/橙/绿）</div>
+        </div>
+        <div class="legend">
+          <span><i class="pinA"></i>起点</span>
+          <span><i class="pinB"></i>阈值内可达</span>
+          <span><i class="pinC"></i>超时</span>
+          <span style="color:var(--muted)">底图 © 高德地图</span>
+        </div>
+        <div class="summary" id="summary"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h2>③ 周边急诊医院（按到达时间排序）</h2>
+        <div id="tableWrap"><div class="empty">还没有结果。填好左侧地址后点「开始分析」。</div></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h2>④ 结论与建议</h2>
+        <div id="advice" class="empty">分析完成后，这里会给出一句话结论与可执行建议。</div>
+        <div class="foot">
+          说明：本作品用于展示空间智能在「急救可及性」场景下的用法。医院信息来自高德 POI（types=090100|090200：综合医院 / 专科医院），
+          不含「是否设有急诊科」的官方标注，实际急救请拨打 120。所有调用均在前端完成，不保存任何用户数据。
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ================= 配置 ================= */
+const AMAP_KEY = 'f1226ea742a9ec22629cbfacfcce2c4e';   // 高德 Web 服务 Key（仅演示用）
+const API = 'https://restapi.amap.com/v3';
+const API4 = 'https://restapi.amap.com/v4';
+
+/* ================= 状态 ================= */
+let state = {
+  origin: null,          // {lng,lat,name}
+  hospitals: [],         // [{id,name,lng,lat,addr,tel,distance,duration,level}]
+  mode: 'driving',
+  threshold: 30,
+  score: 0, inCount: 0, outCount: 0,
+  sortKey: 'duration',
+  sortAsc: true,
+  mapImg: null
+};
+
+/* ================= 工具 ================= */
+const $ = (s) => document.querySelector(s);
+const fmtMin = (sec) => {
+  if (sec == null || isNaN(sec)) return '—';
+  const m = Math.round(sec / 60);
+  return m < 60 ? m + ' 分钟' : (Math.floor(m / 60) + ' 小时 ' + (m % 60) + ' 分钟');
+};
+const fmtKm = (m) => (m == null || isNaN(m)) ? '—' : (m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m');
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function setHint(msg) {
+  const el = $('#hint');
+  if (msg) { el.textContent = msg; el.style.display = 'block'; } else { el.style.display = 'none'; el.textContent = ''; }
+}
+function setLoading(on, text) {
+  $('#loading').classList.toggle('show', on);
+  if (text) $('#loadingText').textContent = text;
+}
+function toast(msg, bad) {
+  const d = document.createElement('div');
+  d.textContent = msg;
+  d.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99;padding:9px 16px;border-radius:10px;font-size:13px;color:#fff;background:' + (bad ? '#dc2626' : '#0e7490') + ';box-shadow:0 8px 24px rgba(0,0,0,.18)';
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 2600);
+}
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  if (j.status === '1') return j;
+  if (j.errcode === 0 || j.data) return j;
+  throw new Error(j.info || ('高德接口返回：' + (j.infocode || '未知错误')));
+}
+
+/* ================= 1. 地理编码 ================= */
+async function geocode(address) {
+  const url = API + '/geocode/geo?key=' + AMAP_KEY + '&address=' + encodeURIComponent(address) + '&output=JSON';
+  const j = await getJSON(url);
+  if (!j.geocodes || !j.geocodes.length) throw new Error('没找到这个地址：「' + address + '」，换个更具体的地址试试');
+  const g = j.geocodes[0];
+  const [lng, lat] = g.location.split(',').map(Number);
+  return { lng, lat, name: g.formatted_address || address };
+}
+
+/* ================= 2. POI 搜索（周边医院） ================= */
+async function searchHospitals(lng, lat, limit) {
+  const url = API + '/place/around?key=' + AMAP_KEY
+    + '&location=' + lng.toFixed(6) + ',' + lat.toFixed(6)
+    + '&types=090100|090200&radius=8000&offset=' + limit + '&page=1&extensions=base&sortrule=distance';
+  const j = await getJSON(url);
+  return (j.pois || []).filter((p) => {
+    const n = p.name || '', t = p.type || '';
+    if (/药店|药房|科普馆|医药店/.test(n)) return false;          // 药店/科普馆不算急诊资源
+    if (t.indexOf('药店') >= 0) return false;
+    return true;
+  }).map((p) => {
+    const [plng, plat] = (p.location || '').split(',').map(Number);
+    const t = p.type || '';
+    let level = '其他';
+    if (t.indexOf('三级甲等') >= 0) level = '三甲';
+    else if (/卫生服务|卫生院/.test(t + (p.name || ''))) level = '社区';
+    else if (t.indexOf('专科') >= 0) level = '专科';
+    else if (t.indexOf('综合医院') >= 0) level = '综合';
+    else if (t.indexOf('中医') >= 0) level = '中医';
+    return {
+      id: p.id, name: p.name, lng: plng, lat: plat,
+      addr: Array.isArray(p.address) ? '' : (p.address || ''),
+      tel: Array.isArray(p.tel) ? '' : (p.tel || ''),
+      distance: Number(p.distance) || 0,
+      level: level, type: t
+    };
+  }).filter((p) => isFinite(p.lng) && isFinite(p.lat));
+}
+
+/* ================= 3. 路径规划 ================= */
+async function route(mode, o, d) {
+  if (mode === 'bicycling') {
+    const url = API4 + '/direction/bicycling?key=' + AMAP_KEY
+      + '&origin=' + o.lng.toFixed(6) + ',' + o.lat.toFixed(6)
+      + '&destination=' + d.lng.toFixed(6) + ',' + d.lat.toFixed(6);
+    const r = await fetch(url); const j = await r.json();
+    const p = j.data && j.data.paths && j.data.paths[0];
+    if (!p) throw new Error('骑行路径规划失败');
+    return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0 };
+  }
+  const url = API + '/direction/' + mode + '?key=' + AMAP_KEY
+    + '&origin=' + o.lng.toFixed(6) + ',' + o.lat.toFixed(6)
+    + '&destination=' + d.lng.toFixed(6) + ',' + d.lat.toFixed(6);
+  const j = await getJSON(url);
+  const p = j.route && j.route.paths && j.route.paths[0];
+  if (!p) throw new Error((mode === 'driving' ? '驾车' : '步行') + '路径规划失败');
+  return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0 };
+}
+
+/* ================= 4. 静态地图 ================= */
+function buildMapUrl(o, hospitals, threshold) {
+  const inT = hospitals.filter((h) => h.duration <= threshold * 60);
+  const outT = hospitals.filter((h) => h.duration > threshold * 60 || h.duration == null);
+
+  // 标记：起点 large 蓝；阈值内 mid 红；超时 mid 橙
+  const marks = [];
+  marks.push('large,0x0e7490,A:' + o.lng.toFixed(6) + ',' + o.lat.toFixed(6));
+  inT.slice(0, 16).forEach((h) => marks.push('mid,0xdc2626,1:' + h.lng.toFixed(6) + ',' + h.lat.toFixed(6)));
+  outT.slice(0, 10).forEach((h) => marks.push('mid,0xd97706,2:' + h.lng.toFixed(6) + ',' + h.lat.toFixed(6)));
+
+  const params = new URLSearchParams();
+  params.set('key', AMAP_KEY);
+  params.set('location', o.lng.toFixed(6) + ',' + o.lat.toFixed(6));
+  params.set('zoom', hospitals.length > 10 ? '12' : '13');
+  params.set('size', '1000*560');
+  params.set('scale', '2');
+  params.set('markers', marks.join('|'));
+  return 'https://restapi.amap.com/v3/staticmap?' + params.toString();
+}
+
+/* ================= 5. 评分 ================= */
+function scoreOf(hospitals, threshold) {
+  const inT = hospitals.filter((h) => h.duration != null && h.duration <= threshold * 60);
+  const outT = hospitals.filter((h) => h.duration == null || h.duration > threshold * 60);
+  let s = 0;
+  s += Math.min(40, inT.length * 8);                       // 阈值内每家 8 分，封顶 40
+  if (inT.length) {
+    const fastest = Math.min.apply(null, inT.map((h) => h.duration));
+    s += Math.max(0, 30 - Math.round(fastest / 60));        // 最快一家：30 分起，每多 1 分钟 -1
+    if (hospitals.some((h) => h.duration <= 900 && h.level === '三甲')) s += 15; // 15 分钟内有 三甲
+    else if (inT.some((h) => h.level === '三甲' || h.level === '综合')) s += 8;
+  }
+  s -= Math.min(20, outT.length * 2);                       // 超时拉低
+  s = Math.max(0, Math.min(100, s));
+  return { score: s, inCount: inT.length, outCount: outT.length };
+}
+function levelOf(score) {
+  if (score >= 80) return { text: '优秀', cls: 'green' };
+  if (score >= 60) return { text: '良好', cls: 'amber' };
+  return { text: '偏弱', cls: 'red' };
+}
+
+/* ================= 6. 渲染 ================= */
+function renderSummary() {
+  const { score, inCount, outCount } = state;
+  const lv = levelOf(score);
+  const el = $('#summary');
+  const inTh = state.hospitals.filter((h) => h.duration != null && h.duration <= state.threshold * 60);
+  const fastest = inTh.length ? Math.min.apply(null, inTh.map((h) => h.duration)) : null;
+  el.innerHTML =
+    '<div class="stat ' + (score >= 80 ? 'tone-ok' : score >= 60 ? 'tone-warn' : 'tone-bad') + '"><b>' + score + '<small style="font-size:12px;color:var(--muted)"> / 100</small></b><span>可达性评分 <span class="tag ' + lv.cls + '">' + lv.text + '</span></span></div>' +
+    '<div class="stat"><b>' + inCount + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>' + state.threshold + ' 分钟内可达</span></div>' +
+    '<div class="stat"><b>' + (fastest != null ? Math.round(fastest / 60) : '—') + '<small style="font-size:12px;color:var(--muted)"> 分钟</small></b><span>阈值内最快（' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + '）</span></div>' +
+    '<div class="stat"><b>' + state.hospitals.length + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>周边候选（8km 内）</span></div>';
+}
+
+function renderTable() {
+  const wrap = $('#tableWrap');
+  if (!state.hospitals.length) { wrap.innerHTML = '<div class="empty">还没有结果。填好左侧地址后点「开始分析」。</div>'; return; }
+  const th = state.hospitals.slice().sort((a, b) => {
+    const k = state.sortKey;
+    const va = a[k] == null ? 1e12 : a[k], vb = b[k] == null ? 1e12 : b[k];
+    return state.sortAsc ? (va > vb ? 1 : va < vb ? -1 : 0) : (va < vb ? 1 : va > vb ? -1 : 0);
+  });
+  let rows = '';
+  th.forEach((h, i) => {
+    const ok = h.duration != null && h.duration <= state.threshold * 60;
+    rows += '<tr>' +
+      '<td>' + (i + 1) + '</td>' +
+      '<td class="name">' + esc(h.name) + (h.level !== '其他' ? ' <span class="tag ' + (h.level === '三甲' ? 'red' : h.level === '综合' ? 'amber' : 'green') + '">' + h.level + '</span>' : '') + '<div style="font-weight:400;color:var(--muted);font-size:12px">' + esc(h.addr || '') + (h.tel ? ' · ' + esc(h.tel) : '') + '</div></td>' +
+      '<td class="td-num">' + (h.duration != null ? fmtMin(h.duration) : '—') + '</td>' +
+      '<td class="td-num">' + fmtKm(h.distance) + '</td>' +
+      '<td>' + (h.duration == null ? '<span class="tag amber">未算出</span>' : ok ? '<span class="tag green">阈值内</span>' : '<span class="tag amber">超时</span>') + '</td>' +
+      '</tr>';
+  });
+  wrap.innerHTML = '<table><thead><tr>' +
+    '<th style="width:34px">#</th>' +
+    '<th class="sortable" data-k="name">医院</th>' +
+    '<th class="sortable td-num" data-k="duration">到达时间 ' + (state.sortKey === 'duration' ? (state.sortAsc ? '↑' : '↓') : '') + '</th>' +
+    '<th class="sortable td-num" data-k="distance">距离 ' + (state.sortKey === 'distance' ? (state.sortAsc ? '↑' : '↓') : '') + '</th>' +
+    '<th>状态</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  wrap.querySelectorAll('thead th.sortable').forEach((el) => {
+    el.addEventListener('click', () => {
+      const k = el.dataset.k;
+      if (state.sortKey === k) state.sortAsc = !state.sortAsc;
+      else { state.sortKey = k; state.sortAsc = true; }
+      renderTable();
+    });
+  });
+}
+
+function renderAdvice() {
+  const el = $('#advice');
+  if (!state.hospitals.length) { el.className = 'empty'; el.textContent = '分析完成后，这里会给出一句话结论与可执行建议。'; return; }
+  el.className = '';
+  const { score, inCount, outCount } = state;
+  const lv = levelOf(score);
+  const inT = state.hospitals.filter((h) => h.duration != null && h.duration <= state.threshold * 60).sort((a, b) => a.duration - b.duration);
+  const best = inT[0];
+  let html = '<p style="margin:0 0 6px"><b>结论：</b>起点 <b>' + esc(state.origin.name) + '</b> 在 ' + state.threshold + ' 分钟内可达的急诊医院有 <b>' + inCount + '</b> 家，可达性评分 <b>' + score + '（' + lv.text + '）</b>。</p>';
+  if (best) {
+    html += '<p style="margin:0 0 6px"><b>最近选择：</b>' + esc(best.name) + '，' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + '约 ' + fmtMin(best.duration) + '（' + fmtKm(best.distance) + '）。</p>';
+  }
+  if (score >= 80) html += '<p style="margin:0 0 6px">建议：该地点急救可达性较好，可作为居住/选址的加分项；如需上传急救信息，优先写「' + (best ? esc(best.name) : '—') + '」。</p>';
+  else if (score >= 60) html += '<p style="margin:0 0 6px">建议：可达性尚可但不算近。若用于选址，可优先考虑靠近综合医院或三甲的备选点位；也可以把这一项作为对比因子。</p>';
+  else html += '<p style="margin:0 0 6px">建议：该地点 ' + state.threshold + ' 分钟内急诊资源偏少（' + outCount + ' 家超时）。用于选址/居住时应重点考虑，并提前确认最近的 120 调度归属。</p>';
+  html += '<p style="margin:0;color:var(--muted);font-size:12px">以上为基于高德 POI 与路径规划的可达性示意，非医疗建议。</p>';
+  el.innerHTML = html;
+}
+
+function renderMap() {
+  const box = $('#mapbox');
+  if (!state.origin || !state.hospitals.length) return;
+  const url = buildMapUrl(state.origin, state.hospitals, state.threshold);
+  let img = box.querySelector('img');
+  if (!img) {
+    box.innerHTML = '';
+    img = document.createElement('img');
+    img.alt = '急诊可达性地图';
+    img.loading = 'lazy';
+    box.appendChild(img);
+  }
+  img.onerror = function(){ box.innerHTML = '<div class="placeholder">静态地图加载失败（可能触发了高德配额或网络波动），点击「刷新地图」重试。</div>'; };
+  img.src = url;
+  state.mapImg = url;
+}
+
+/* ================= 7. 主流程 ================= */
+async function run() {
+  setHint('');
+  const addr = $('#addr').value.trim();
+  const ll = $('#lonlat').value.trim();
+  const mode = $('#mode').value;
+  const limit = Number($('#limit').value) || 8;
+  const threshold = Number($('#threshold').value) || 30;
+
+  try {
+    setLoading(true, '① 正在定位起点…');
+    let origin;
+    if (ll && /^\d+(\.\d+)?,\s*\d+(\.\d+)?$/.test(ll)) {
+      const [lng, lat] = ll.split(',').map(Number);
+      origin = { lng, lat, name: addr || ('坐标 ' + lng.toFixed(4) + ',' + lat.toFixed(4)) };
+    } else {
+      if (!addr) throw new Error('请先填一个地址，或直接填经纬度');
+      origin = await geocode(addr);
+      $('#lonlat').value = origin.lng.toFixed(6) + ',' + origin.lat.toFixed(6);
+    }
+
+    setLoading(true, '② 正在搜索周边急诊医院…');
+    let hosp = await searchHospitals(origin.lng, origin.lat, limit);
+    if (!hosp.length) throw new Error('8 公里内没搜到医院 POI，换个地址试试');
+
+    setLoading(true, '③ 正在计算到达时间（共 ' + hosp.length + ' 家）…');
+    const results = [];
+    let fail = 0;
+    for (let i = 0; i < hosp.length; i++) {
+      const h = hosp[i];
+      try {
+        const r = await route(mode, origin, h);
+        results.push(Object.assign({}, h, { distance: r.distance, duration: r.duration }));
+      } catch (e) {
+        fail++;
+        results.push(Object.assign({}, h, { duration: null }));
+      }
+      await new Promise((r) => setTimeout(r, 120));   // 轻微限速，避免 QPS 超限
+    }
+
+    state.origin = origin;
+    state.mode = mode;
+    state.threshold = threshold;
+    state.hospitals = results;
+    const sc = scoreOf(results, threshold);
+    state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount;
+    state.sortKey = 'duration'; state.sortAsc = true;
+
+    renderSummary(); renderTable(); renderAdvice(); renderMap();
+    $('#btnMap').disabled = false; $('#btnCsv').disabled = false; $('#btnCopy').disabled = false;
+
+    setLoading(false);
+    if (fail) setHint('有 ' + fail + ' 家医院路径规划失败（多为无路网数据），已保留距离并按“未算出”显示。');
+    toast('分析完成：' + results.length + ' 家医院，评分 ' + sc.score);
+  } catch (e) {
+    setLoading(false);
+    setHint(e.message || String(e));
+    toast(e.message || '出错了', true);
+  }
+}
+
+/* ================= 8. 导出 ================= */
+function csv() {
+  const rows = [['排名', '医院', '等级', '到达时间(分钟)', '距离(米)', '地址', '电话', '是否阈值内']];
+  state.hospitals.slice().sort((a, b) => (a.duration == null ? 1e12 : a.duration) - (b.duration == null ? 1e12 : b.duration))
+    .forEach((h, i) => rows.push([
+      i + 1, h.name, h.level,
+      h.duration == null ? '' : Math.round(h.duration / 60),
+      Math.round(h.distance), h.addr || '', h.tel || '',
+      h.duration != null && h.duration <= state.threshold * 60 ? '是' : '否'
+    ]));
+  return '\uFEFF' + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+}
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function copyReport() {
+  const lv = levelOf(state.score);
+  const inT = state.hospitals.filter((h) => h.duration != null && h.duration <= state.threshold * 60).sort((a, b) => a.duration - b.duration);
+  let t = '【黄金一小时 · 急诊可达性报告】\n';
+  t += '起点：' + state.origin.name + '（' + state.origin.lng.toFixed(5) + ',' + state.origin.lat.toFixed(5) + '）\n';
+  t += '交通方式：' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + ' ｜ 阈值：' + state.threshold + ' 分钟\n';
+  t += '可达性评分：' + state.score + ' / 100（' + lv.text + '） ｜ 阈值内 ' + inT.length + ' 家 / 共 ' + state.hospitals.length + ' 家\n\n';
+  t += '按到达时间排序：\n';
+  state.hospitals.slice().sort((a, b) => (a.duration == null ? 1e12 : a.duration) - (b.duration == null ? 1e12 : b.duration))
+    .forEach((h, i) => { t += (i + 1) + '. ' + h.name + (h.level !== '其他' ? '（' + h.level + '）' : '') + ' — ' + (h.duration == null ? '未算出' : Math.round(h.duration / 60) + ' 分钟') + ' / ' + fmtKm(h.distance) + '\n'; });
+  t += '\n数据来源：高德开放平台 Web 服务 API（地理编码 / POI 搜索 / 路径规划）+ 静态地图。仅作可达性示意，非医疗建议。';
+  return t;
+}
+
+/* ================= 9. 事件绑定 ================= */
+$('#btnGeo').addEventListener('click', async () => {
+  setHint('');
+  try {
+    const a = $('#addr').value.trim();
+    if (!a) throw new Error('先填个地址');
+    setLoading(true, '正在地理编码…');
+    const o = await geocode(a);
+    $('#lonlat').value = o.lng.toFixed(6) + ',' + o.lat.toFixed(6);
+    setLoading(false);
+    toast('已定位：' + o.name);
+  } catch (e) { setLoading(false); setHint(e.message || String(e)); }
+});
+$('#btnRun').addEventListener('click', run);
+$('#btnReset').addEventListener('click', () => {
+  state = { origin: null, hospitals: [], mode: 'driving', threshold: 30, score: 0, inCount: 0, outCount: 0, sortKey: 'duration', sortAsc: true, mapImg: null };
+  $('#addr').value = '北京市东城区天安门'; $('#lonlat').value = ''; $('#mode').value = 'driving'; $('#limit').value = '8'; $('#threshold').value = '30';
+  $('#mapbox').innerHTML = '<div class="placeholder" id="mapPlaceholder">点击左侧「开始分析」，地图会显示起点（蓝色）与周边急诊医院（红/橙/绿）</div>';
+  $('#summary').innerHTML = ''; $('#tableWrap').innerHTML = '<div class="empty">还没有结果。填好左侧地址后点「开始分析」。</div>';
+  const ad = $('#advice'); ad.className = 'empty'; ad.textContent = '分析完成后，这里会给出一句话结论与可执行建议。';
+  $('#btnMap').disabled = true; $('#btnCsv').disabled = true; $('#btnCopy').disabled = true;
+  setHint(''); setLoading(false);
+});
+$('#btnMap').addEventListener('click', () => { renderMap(); toast('地图已刷新'); });
+$('#btnCsv').addEventListener('click', () => { if (!state.hospitals.length) return; download('急诊可达性_' + Date.now() + '.csv', csv()); toast('CSV 已导出'); });
+$('#btnCopy').addEventListener('click', async () => {
+  if (!state.hospitals.length) return;
+  const text = copyReport();
+  try { await navigator.clipboard.writeText(text); toast('报告已复制到剪贴板'); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('报告已复制'); }
+});
+$('#chips').addEventListener('click', (e) => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  $('#addr').value = c.dataset.a; $('#lonlat').value = ''; setHint('');
+});
+$('#threshold').addEventListener('change', () => {
+  state.threshold = Number($('#threshold').value) || 30;
+  if (state.hospitals.length) { const sc = scoreOf(state.hospitals, state.threshold); state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; renderSummary(); renderTable(); renderAdvice(); renderMap(); }
+});
+$('#mode').addEventListener('change', () => { if (state.hospitals.length) run(); });
+$('#limit').addEventListener('change', () => { if (state.hospitals.length) run(); });
+
+/* 首次进入：自动跑一次默认地址，打开就能看到结果 */
+window.addEventListener('load', () => { setTimeout(() => { if (!state.hospitals.length) run(); }, 250); });
+</script>
+</body>
+</html>
