@@ -220,6 +220,16 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
       </div>
 
       <div class="card" style="margin-top:16px">
+        <h2>④ 三种交通方式对比（同一地址 · 同一时间窗）</h2>
+        <p class="note" style="margin:0 0 8px">同一个起点、同一个急症与时间窗，分别按 <b>驾车 / 步行 / 骑行</b> 重算到达时间与评分——看看“换个方式去”差多少。</p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="btnModeCmp">对比 驾车/步行/骑行</button>
+          <span class="note" style="margin:0" id="modeCmpNote"></span>
+        </div>
+        <div id="modeCmpWrap" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
         <h2>⑤ 批量对比：多个地址一起比（区域可达性评估）</h2>
         <p class="note" style="margin:0 0 8px">一行一个地址（最多 5 个），按当前急症与时间窗逐点评分 → 排出「急救可达性」名次。适合街道/物业/门店选址做覆盖摸底。</p>
         <textarea id="batchAddrs" rows="3" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;resize:vertical" placeholder="北京市东城区天安门&#10;北京市西城区西单&#10;北京市朝阳区国贸">北京市东城区天安门
@@ -233,17 +243,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
       </div>
 
       <div class="card" style="margin-top:16px">
-        <h2>⑥ 三种交通方式对比（同一地址 · 同一时间窗）</h2>
-        <p class="note" style="margin:0 0 8px">同一个起点、同一个急症与时间窗，分别按 <b>驾车 / 步行 / 骑行</b> 重算到达时间与评分——看看“换个方式去”差多少。</p>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button class="btn" id="btnModeCmp">对比 驾车/步行/骑行</button>
-          <span class="note" style="margin:0" id="modeCmpNote"></span>
-        </div>
-        <div id="modeCmpWrap" style="margin-top:8px"></div>
-      </div>
-
-      <div class="card" style="margin-top:16px">
-        <h2>④ 结论与建议</h2>
+        <h2>⑥ 结论与建议</h2>
         <div id="advice" class="empty">分析完成后，这里会给出一句话结论与可执行建议。</div>
         <div class="foot">
           说明（v3.0）：本作品用于展示空间智能在「急救可及性」场景下的用法。医院信息来自高德 POI（types=090100|090200：综合医院 / 专科医院），地图由高德 JS API 2.0 渲染（可拖拽/缩放/点击查看医院详情，蓝色折线为阈值内最快路线），
