@@ -83,12 +83,21 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
 </style>
 </head>
 <body>
+<script>
+  /* ===== 高德开放平台配置（可替换为自己的 Key） =====
+     - 本作品用到 2 类高德能力：
+       1) Web 服务 API（REST）：地理编码 / POI 周边搜索 / 驾车·步行·骑行路径规划 / 静态地图
+       2) JS API 2.0（Web 端）：交互地图渲染、标记点、路线折线、信息窗体
+     - 免费配额（个人开发者）：Web 服务约 5000 次/日·150000 次/月；JS API 图面初始化 1500000 次/月 */
+  window._AMapSecurityConfig = { securityJsCode: '6edafa6fd2d627c7b5fa21bc0c5b26d8' };
+</script>
+<script src="https://webapi.amap.com/maps?v=2.0&key=590aae23cc1ee016b24a1cf8a359cc68&plugin=AMap.Scale,AMap.ToolBar"></script>
 <div class="wrap">
   <header>
     <h1>黄金一小时 · 急诊可达性地图<small>输入一个地址 → 高德找周边急诊医院 → 算出到达时间 → 给出可达性评分</small></h1>
     <div class="badge-row">
       <span class="pill on">高德 Web 服务 API</span>
-      <span class="pill on">静态地图 Staticmap</span>
+      <span class="pill on">JS API 2.0 交互地图</span>
       <span class="pill">单文件 · 零构建</span>
     </div>
   </header>
@@ -140,7 +149,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
       </div>
       <div class="loading" id="loading"><span class="spin"></span><span id="loadingText">正在调用高德接口…</span></div>
       <div class="hint" id="hint"></div>
-      <p class="note">数据来源：高德开放平台 Web 服务 API（地理编码 / POI 周边搜索 / 路径规划）+ 静态地图。<br>评分规则（满分 100）：① 阈值内每家医院 +8 分（封顶 40）；② 阈值内最快到达 ≤30 分钟起评，每多 1 分钟 −1；③ 15 分钟内有三甲 +15 / 有综合或三甲 +8；④ 超时每家 −2（最多 −20）。</p>
+      <p class="note">数据来源：高德开放平台 Web 服务 API（地理编码 / POI 周边搜索 / 路径规划）+ JS API 2.0 地图（含静态地图兜底）。<br>评分规则（满分 100）：① 阈值内每家医院 +8 分（封顶 40）；② 阈值内最快到达 ≤30 分钟起评，每多 1 分钟 −1；③ 15 分钟内有三甲 +15 / 有综合或三甲 +8；④ 超时每家 −2（最多 −20）。</p>
     </section>
 
     <!-- 右侧结果 -->
@@ -152,14 +161,15 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
           <button class="btn" id="btnCsv" disabled>导出 CSV</button>
           <button class="btn" id="btnCopy" disabled>复制报告</button>
         </div>
-        <div class="mapbox" id="mapbox">
-          <div class="placeholder" id="mapPlaceholder">点击左侧「开始分析」，地图会显示起点（蓝色）与周边急诊医院（红/橙/绿）</div>
+        <div class="mapbox" id="mapbox" style="height:440px">
+          <div id="amapBox" style="position:absolute;left:0;top:0;right:0;bottom:0"></div>
+          <div class="placeholder" id="mapPlaceholder" style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#eef4f6">点击左侧「开始分析」，地图会显示起点（蓝色）与周边急诊医院（红/橙/绿）</div>
         </div>
         <div class="legend">
           <span><i class="pinA"></i>起点</span>
           <span><i class="pinB"></i>阈值内可达</span>
           <span><i class="pinC"></i>超时</span>
-          <span style="color:var(--muted)">底图 © 高德地图</span>
+          <span style="color:var(--muted)">高德 JS API 2.0 · 底图 © 高德地图</span>
         </div>
         <div class="summary" id="summary"></div>
       </div>
@@ -173,7 +183,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
         <h2>④ 结论与建议</h2>
         <div id="advice" class="empty">分析完成后，这里会给出一句话结论与可执行建议。</div>
         <div class="foot">
-          说明：本作品用于展示空间智能在「急救可及性」场景下的用法。医院信息来自高德 POI（types=090100|090200：综合医院 / 专科医院），
+          说明：本作品用于展示空间智能在「急救可及性」场景下的用法。医院信息来自高德 POI（types=090100|090200：综合医院 / 专科医院），地图由高德 JS API 2.0 渲染（可拖拽/缩放/点击查看医院详情，蓝色折线为阈值内最快路线），
           不含「是否设有急诊科」的官方标注，实际急救请拨打 120。所有调用均在前端完成，不保存任何用户数据。
         </div>
       </div>
@@ -188,6 +198,7 @@ const API = 'https://restapi.amap.com/v3';
 const API4 = 'https://restapi.amap.com/v4';
 
 /* ================= 状态 ================= */
+let amap = null, amapReady = false, amapLoading = false, mapOverlays = [];
 let state = {
   origin: null,          // {lng,lat,name}
   hospitals: [],         // [{id,name,lng,lat,addr,tel,distance,duration,level}]
@@ -275,6 +286,17 @@ async function searchHospitals(lng, lat, limit) {
 }
 
 /* ================= 3. 路径规划 ================= */
+function collectPolyline(steps) {
+  // 把各 step 的 polyline 拼成完整坐标串，供 JS API 画真实路线
+  const out = [];
+  (steps || []).forEach((st) => {
+    (st.polyline || '').split(';').forEach((seg) => {
+      const p = seg.split(',');
+      if (p.length === 2 && p[0] && p[1]) out.push([Number(p[0]), Number(p[1])]);
+    });
+  });
+  return out;
+}
 async function route(mode, o, d) {
   if (mode === 'bicycling') {
     const url = API4 + '/direction/bicycling?key=' + AMAP_KEY
@@ -283,7 +305,7 @@ async function route(mode, o, d) {
     const r = await fetch(url); const j = await r.json();
     const p = j.data && j.data.paths && j.data.paths[0];
     if (!p) throw new Error('骑行路径规划失败');
-    return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0 };
+    return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0, polyline: collectPolyline(p.steps) };
   }
   const url = API + '/direction/' + mode + '?key=' + AMAP_KEY
     + '&origin=' + o.lng.toFixed(6) + ',' + o.lat.toFixed(6)
@@ -291,7 +313,7 @@ async function route(mode, o, d) {
   const j = await getJSON(url);
   const p = j.route && j.route.paths && j.route.paths[0];
   if (!p) throw new Error((mode === 'driving' ? '驾车' : '步行') + '路径规划失败');
-  return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0 };
+  return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0, polyline: collectPolyline(p.steps) };
 }
 
 /* ================= 4. 静态地图 ================= */
@@ -405,21 +427,108 @@ function renderAdvice() {
   el.innerHTML = html;
 }
 
-function renderMap() {
+/* ===== AMap JS API 2.0 交互地图（真实可拖拽/缩放） ===== */
+function ensureAMap(cb) {
+  if (amapReady) { cb(); return; }
+  if (amapLoading) { setTimeout(() => ensureAMap(cb), 200); return; }
+  amapLoading = true;
+  if (typeof AMap === 'undefined') {
+    toast('JS API 未加载，改用静态地图', true);
+    return;
+  }
+  amap = new AMap.Map('amapBox', {
+    zoom: 13, center: [116.397463, 39.909187], viewMode: '2D',
+    mapStyle: 'amap://styles/normal', resizeEnable: true
+  });
+  amap.addControl(new AMap.Scale());
+  const ph = document.getElementById('mapPlaceholder'); if (ph) ph.style.display = 'none';
+  setTimeout(() => { try { amap.resize(); } catch (e) {} }, 0);
+  amapReady = true;
+  cb();
+}
+
+function clearMap() {
+  if (amap && mapOverlays.length) { amap.remove(mapOverlays); mapOverlays = []; }
+}
+
+function drawOnAMap() {
+  if (!apMapOk()) { renderStaticFallback(); return; }
+  const o = state.origin; if (!o) return;
+  ensureAMap(() => {
+    const ph = document.getElementById('mapPlaceholder'); if (ph) ph.style.display = 'none';
+    clearMap();
+    const pts = [[o.lng, o.lat]];
+    // 起点
+    const startMark = new AMap.CircleMarker({
+      center: [o.lng, o.lat], radius: 7, strokeColor: '#fff', strokeWeight: 2,
+      fillColor: '#0e7490', fillOpacity: 1, zIndex: 30,
+      label: { content: '起点', offset: new AMap.Pixel(0, -34), direction: 'top', style: { backgroundColor: '#0e7490', color: '#fff', padding: '2px 6px', borderRadius: '8px', fontSize: '11px' } }
+    });
+    startMark.on('click', () => openInfo([o.lng, o.lat], '<b>起点</b><br>' + esc(o.name) + '<br>' + o.lng.toFixed(5) + ', ' + o.lat.toFixed(5)));
+    mapOverlays.push(startMark);
+
+    const inT = state.hospitals.filter((h) => h.duration != null && h.duration <= state.threshold * 60).sort((a, b) => a.duration - b.duration);
+    const outT = state.hospitals.filter((h) => h.duration == null || h.duration > state.threshold * 60);
+
+    state.hospitals.forEach((h) => {
+      const ok = h.duration != null && h.duration <= state.threshold * 60;
+      const m = new AMap.CircleMarker({
+        center: [h.lng, h.lat], radius: ok ? 6 : 5, strokeColor: '#fff', strokeWeight: 2,
+        fillColor: ok ? '#dc2626' : '#d97706', fillOpacity: 1, zIndex: ok ? 20 : 10
+      });
+      m.on('click', () => openInfo([h.lng, h.lat], '<b>' + esc(h.name) + '</b>' + (h.level !== '其他' ? ' <span style="color:#b91c1c">' + h.level + '</span>' : '') +
+        '<br>到达时间：' + (h.duration != null ? fmtMin(h.duration) : '未算出') + '（' + escapeMode(state.mode) + '）· 距离 ' + fmtKm(h.distance) +
+        '<br>' + esc(h.addr || '') + (h.tel ? '<br>电话：' + esc(h.tel) : '') +
+        (ok ? '<br><span style="color:#047857">✓ ' + state.threshold + ' 分钟内可达</span>' : '<br><span style="color:#b45309">超出 ' + state.threshold + ' 分钟阈值</span>'), m));
+      mapOverlays.push(m);
+    });
+
+    // 画「阈值内最快」以及「最近 3 家」的真实路线折线
+    inT.slice(0, 3).forEach((h, idx) => {
+      if (!h.polyline || h.polyline.length < 2) return;
+      const line = new AMap.Polyline({
+        path: h.polyline, strokeColor: idx === 0 ? '#0e7490' : '#0891b2', strokeWeight: idx === 0 ? 6 : 4,
+        strokeOpacity: idx === 0 ? 0.95 : 0.55, showDir: idx === 0, zIndex: 5
+      });
+      mapOverlays.push(line);
+    });
+
+    if (outT.length) pts.push(...outT.map((h) => [h.lng, h.lat]));
+    amap.add(mapOverlays);
+    try { amap.setFitView(mapOverlays.filter((x) => x.getPath || x.getCenter), false, [40, 40, 40, 40], 15); } catch (e) { amap.setCenter([o.lng, o.lat]); amap.setZoom(13); }
+  });
+}
+
+function escapeMode(m) { return ({ driving: '驾车', walking: '步行', bicycling: '骑行' })[m] || m; }
+
+let infoWindow = null;
+function openInfo(pos, html, anchor) {
+  if (!amap) return;
+  if (!infoWindow) { infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -14), isCustom: false }); }
+  infoWindow.setContent('<div style="font-size:13px;line-height:1.7;max-width:260px">' + html + '</div>');
+  infoWindow.open(amap, pos);
+}
+
+function apMapOk() { return typeof AMap !== 'undefined' && !!window._AMapSecurityConfig; }
+
+/* 静态地图兜底（JS API 不可用、或离线时） */
+function renderStaticFallback() {
   const box = $('#mapbox');
   if (!state.origin || !state.hospitals.length) return;
   const url = buildMapUrl(state.origin, state.hospitals, state.threshold);
-  let img = box.querySelector('img');
+  const amapBox = document.getElementById('amapBox'); if (amapBox) amapBox.style.display = 'none';
+  const ph = document.getElementById('mapPlaceholder'); if (ph) ph.style.display = 'none';
+  let img = box.querySelector('img.staticmap');
   if (!img) {
-    box.innerHTML = '';
-    img = document.createElement('img');
-    img.alt = '急诊可达性地图';
-    img.loading = 'lazy';
+    img = document.createElement('img'); img.className = 'staticmap'; img.alt = '急诊可达性地图';
     box.appendChild(img);
   }
-  img.onerror = function(){ box.innerHTML = '<div class="placeholder">静态地图加载失败（可能触发了高德配额或网络波动），点击「刷新地图」重试。</div>'; };
-  img.src = url;
-  state.mapImg = url;
+  img.src = url; state.mapImg = url;
+}
+
+function renderMap() {
+  if (!state.origin || !state.hospitals.length) return;
+  drawOnAMap();
 }
 
 /* ================= 7. 主流程 ================= */
@@ -454,7 +563,7 @@ async function run() {
       const h = hosp[i];
       try {
         const r = await route(mode, origin, h);
-        results.push(Object.assign({}, h, { distance: r.distance, duration: r.duration }));
+        results.push(Object.assign({}, h, { distance: r.distance, duration: r.duration, polyline: r.polyline }));
       } catch (e) {
         fail++;
         results.push(Object.assign({}, h, { duration: null }));
@@ -532,7 +641,10 @@ $('#btnRun').addEventListener('click', run);
 $('#btnReset').addEventListener('click', () => {
   state = { origin: null, hospitals: [], mode: 'driving', threshold: 30, score: 0, inCount: 0, outCount: 0, sortKey: 'duration', sortAsc: true, mapImg: null };
   $('#addr').value = '北京市东城区天安门'; $('#lonlat').value = ''; $('#mode').value = 'driving'; $('#limit').value = '8'; $('#threshold').value = '30';
-  $('#mapbox').innerHTML = '<div class="placeholder" id="mapPlaceholder">点击左侧「开始分析」，地图会显示起点（蓝色）与周边急诊医院（红/橙/绿）</div>';
+  clearMap();
+  const amapBox0 = document.getElementById('amapBox'); if (amapBox0) amapBox0.style.display = '';
+  const ph0 = document.getElementById('mapPlaceholder'); if (ph0) { ph0.style.display = 'flex'; }
+  let sImg = document.querySelector('#mapbox img.staticmap'); if (sImg) sImg.remove();
   $('#summary').innerHTML = ''; $('#tableWrap').innerHTML = '<div class="empty">还没有结果。填好左侧地址后点「开始分析」。</div>';
   const ad = $('#advice'); ad.className = 'empty'; ad.textContent = '分析完成后，这里会给出一句话结论与可执行建议。';
   $('#btnMap').disabled = true; $('#btnCsv').disabled = true; $('#btnCopy').disabled = true;
