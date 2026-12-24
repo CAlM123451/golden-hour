@@ -992,11 +992,15 @@ async function runModeCompare() {
     out.push({ mode: m, score: sc.score, inCount: sc.inCount, fastest: fastest, total: res.length });
   }
   const nameOf = { driving: '驾车', walking: '步行', bicycling: '骑行' };
-  const bestScore = Math.max.apply(null, out.map((o) => o.score));
+  // 排序：先评分高，评分相同再看窗内最快（时间短的更优）
+  const ranked = out.slice().sort((a, b) => (b.score - a.score) || ((a.fastest == null ? 1e12 : a.fastest) - (b.fastest == null ? 1e12 : b.fastest)));
+  const bestKey = ranked[0].mode;
+  const tieBest = ranked.filter((o) => o.score === ranked[0].score).length > 1;
   let html = '<table><thead><tr><th>交通方式</th><th class="td-num">评分</th><th class="td-num">时间窗内</th><th class="td-num">窗内最快</th><th>判断</th></tr></thead><tbody>';
   out.forEach((o) => {
     const lv = state.disease === 'cardiac' ? { text: '需现场急救', cls: 'red' } : levelOf(o.score);
-    html += '<tr' + (o.score === bestScore ? ' style="background:#f0fbfd"' : '') + '><td><b>' + nameOf[o.mode] + '</b>' + (o.score === bestScore ? ' <span class="tag green">最优</span>' : '') + '</td>' +
+    const isBest = o.mode === bestKey;
+    html += '<tr' + (isBest ? ' style="background:#f0fbfd"' : '') + '><td><b>' + nameOf[o.mode] + '</b>' + (isBest ? ' <span class="tag green">' + (tieBest ? '最优（按最快）' : '最优') + '</span>' : '') + '</td>' +
       '<td class="td-num"><b>' + o.score + '</b></td>' +
       '<td class="td-num">' + o.inCount + ' / ' + o.total + '</td>' +
       '<td class="td-num">' + (o.fastest != null ? fmtMin(o.fastest) : '—') + '</td>' +
@@ -1005,7 +1009,8 @@ async function runModeCompare() {
   html += '</tbody></table>';
   wrap.innerHTML = html;
   $('#btnModeCmp').disabled = false;
-  note.textContent = '按「' + diseaseOrDefault(state.disease).label + ' · ' + state.threshold + ' 分钟」重算；' + state.hospitals.length + ' 家医院 × 3 种方式';
+  const b = ranked[0];
+  note.textContent = '按「' + diseaseOrDefault(state.disease).label + ' · ' + state.threshold + ' 分钟」重算；' + state.hospitals.length + ' 家医院 × 3 种方式；最优：' + nameOf[b.mode] + (b.fastest != null ? '（窗内最快 ' + fmtMin(b.fastest) + '）' : '') + (tieBest ? '，评分与其他方式并列' : '');
   toast('交通方式对比完成');
 }
 
