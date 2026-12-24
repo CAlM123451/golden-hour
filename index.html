@@ -264,6 +264,7 @@ const API4 = 'https://restapi.amap.com/v4';
 let amap = null, amapReady = false, amapLoading = false, mapOverlays = [];
 let state = {
   origin: null,          // {lng,lat,name}
+  traffic: null,         // 实时交通态势
   district: '',          // 逆地理编码得到的行政区/街道
   nearestEms: null,      // 最近的急救中心
   breakdown: null,       // 评分分解 {count, fast, special, penalty}
@@ -599,7 +600,7 @@ function renderSummary() {
     '<div class="stat"><b>' + inCount + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>' + state.threshold + ' 分钟时间窗内可达</span></div>' +
     '<div class="stat"><b>' + (fastest != null ? Math.round(fastest / 60) : '—') + '<small style="font-size:12px;color:var(--muted)"> 分钟</small></b><span>阈值内最快（' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + '）</span></div>' +
     '<div class="stat"><b>' + state.hospitals.length + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>周边候选（8km 内）</span></div>';
-  if (state.district) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-2px">起点归属：' + esc(state.district) + (state.nearestEms ? ' ｜ 最近急救中心：' + esc(state.nearestEms.name) + '（' + fmtKm(state.nearestEms.distance) + (state.nearestEms.tel ? ' · ' + esc(state.nearestEms.tel) : '') + '）' : '') + (state.weather ? ' ｜ 天气：' + esc(state.weather.weather) + ' ' + esc(state.weather.temp) + '℃ ' + esc(state.weather.wind) + '（高德天气 API）' : '') + '</div>');
+  if (state.district) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-2px">起点归属：' + esc(state.district) + (state.nearestEms ? ' ｜ 最近急救中心：' + esc(state.nearestEms.name) + '（' + fmtKm(state.nearestEms.distance) + (state.nearestEms.tel ? ' · ' + esc(state.nearestEms.tel) : '') + '）' : '') + (state.weather ? ' ｜ 天气：' + esc(state.weather.weather) + ' ' + esc(state.weather.temp) + '℃ ' + esc(state.weather.wind) + '（高德天气 API）' : '') + (state.traffic ? ' ｜ 实时路况：' + esc(state.traffic.desc) + '（畅通 ' + esc(state.traffic.expedite) + '，拥堵 ' + esc(state.traffic.congested) + '）' : '') + '</div>');
 }
 
 function renderBreakdown() {
@@ -857,12 +858,15 @@ async function run() {
     const ems = await nearestEms(origin.lng, origin.lat);
     let wx = null;
     try { const parts = (dist || '').split(' ').map((x) => x.trim()).filter(Boolean); const city = parts[0] || ''; if (city) wx = await fetchWeather(city); } catch (e) { wx = null; }
+    let tj = null;
+    try { tj = await fetchTraffic(origin.lng, origin.lat); } catch (e) { tj = null; }
     origin.district = dist;
     origin.weather = wx;
 
     state.origin = origin;
     state.district = dist;
     state.weather = wx;
+    state.traffic = tj;
     state.nearestEms = ems;
     state.mode = mode;
     state.disease = disease;
@@ -911,6 +915,7 @@ function copyReport() {
   t += '急症：' + diseaseOrDefault(state.disease).label + ' ｜ 交通方式：' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + ' ｜ 时间窗：' + state.threshold + ' 分钟\n';
   t += '可达性评分：' + state.score + ' / 100（' + lv.text + '） ｜ 阈值内 ' + inT.length + ' 家 / 共 ' + state.hospitals.length + ' 家\n';
   if (state.district) t += '起点归属：' + state.district + (state.nearestEms ? ' ｜ 最近急救中心：' + state.nearestEms.name + '（' + fmtKm(state.nearestEms.distance) + '）' : '') + '\n';
+  if (state.traffic) t += '实时路况：' + state.traffic.desc + '（畅通 ' + state.traffic.expedite + '，拥堵 ' + state.traffic.congested + '，周边 ' + state.traffic.roads + ' 条道路）\n';
   if (state.breakdown) { const b = state.breakdown; t += '评分分解：时间窗内 +' + b.count + ' / 最快到达 +' + b.fast + ' / 专病中心或三甲 +' + b.special + ' / 超时 −' + b.penalty + '\n'; }
   t += '\n';
   t += '按到达时间排序：\n';
@@ -918,6 +923,20 @@ function copyReport() {
     .forEach((h, i) => { t += (i + 1) + '. ' + h.name + (h.level !== '其他' ? '（' + h.level + '）' : '') + ' — ' + (h.duration == null ? '未算出' : Math.round(h.duration / 60) + ' 分钟') + ' / ' + fmtKm(h.distance) + '\n'; });
   t += '\n数据来源：高德开放平台 Web 服务 API（地理编码 / POI 搜索 / 路径规划）+ 静态地图。仅作可达性示意，非医疗建议。';
   return t;
+}
+
+/* ================= 7a2. 实时交通态势（road traffic：v3/traffic/status/circle） ================= */
+async function fetchTraffic(lng, lat) {
+  const url = API + '/traffic/status/circle?key=' + AMAP_KEY + '&location=' + lng.toFixed(6) + ',' + lat.toFixed(6) + '&radius=2000&extensions=all';
+  const j = await getJSON(url);
+  const ti = j.trafficinfo || {};
+  const ev = ti.evaluation || {};
+  const roads = ti.roads || [];
+  return {
+    desc: ev.description || '未知', status: ev.status, expedite: ev.expedite, congested: ev.congested, blocked: ev.blocked,
+    roads: roads.length,
+    topRoads: roads.slice(0, 6).map((r) => ({ name: r.name, status: r.status, speed: r.speed }))
+  };
 }
 
 /* ================= 7b. 天气（高德 Web 服务 API：v3/weather/weatherInfo） ================= */
@@ -1045,7 +1064,7 @@ $('#symptom').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.pr
 $('#btnBatch').addEventListener('click', runBatch);
 $('#btnModeCmp').addEventListener('click', runModeCompare);
 $('#btnReset').addEventListener('click', () => {
-  state = { origin: null, district: '', nearestEms: null, weather: null, breakdown: null, hospitals: [], mode: 'driving', threshold: 270, disease: 'stroke', score: 0, inCount: 0, outCount: 0, sortKey: 'duration', sortAsc: true, mapImg: null };
+  state = { origin: null, district: '', nearestEms: null, weather: null, traffic: null, breakdown: null, hospitals: [], mode: 'driving', threshold: 270, disease: 'stroke', score: 0, inCount: 0, outCount: 0, sortKey: 'duration', sortAsc: true, mapImg: null };
   $('#addr').value = '北京市东城区天安门'; $('#lonlat').value = ''; $('#mode').value = 'driving'; $('#limit').value = '8'; $('#disease').value = 'stroke'; $('#threshold').value = '270'; state.disease='stroke'; state.threshold=270; renderDiseaseHint(diseaseOrDefault('stroke'));
   clearMap();
   const amapBox0 = document.getElementById('amapBox'); if (amapBox0) amapBox0.style.display = '';
