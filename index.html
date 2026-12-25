@@ -321,10 +321,15 @@ function setBusy(on) {
   if (!on && !__busy && !window.__busyEver) return;
   const wasBusy = __busy;
   __busy = on;
-  ['#btnGeo', '#btnRun', '#btnAI', '#btnMap', '#btnCsv', '#btnCopy', '#btnBatch', '#btnModeCmp'].forEach((sel) => {
+  // 只锁「查询链路」按钮（定位/开始分析/AI 分诊）；结果类按钮（刷新地图/CSV/复制/批量/交通对比）由业务代码管理 disabled
+  ['#btnGeo', '#btnRun', '#btnAI'].forEach((sel) => {
     const b = $(sel); if (!b) return;
-    if (on && !wasBusy) { b.dataset.disabled0 = b.disabled ? '1' : ''; b.disabled = true; }
-    else if (!on) { b.disabled = (b.dataset.disabled0 === '1'); }
+    if (on) b.disabled = true; else b.disabled = false;
+  });
+  ['#btnMap', '#btnCsv', '#btnCopy', '#btnBatch', '#btnModeCmp'].forEach((sel) => {
+    const b = $(sel); if (!b) return;
+    if (on) { if (!b.dataset.lock) { b.dataset.lock = b.disabled ? '1' : ''; b.dataset.wasEnabled = b.disabled ? '' : '1'; b.disabled = true; } }
+    else { if (b.dataset.wasEnabled === '1') b.disabled = false; b.dataset.wasEnabled = ''; }
   });
   const geo = $('#btnGeo'); if (geo) geo.textContent = on ? '定位中…' : '定位';
   const runb = $('#btnRun'); if (runb) runb.textContent = on ? '分析中…' : '开始分析';
