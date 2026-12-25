@@ -593,6 +593,21 @@ async function route(mode, o, d) {
   return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0, polyline: collectPolyline(p.steps), roads: collectRoads(p.steps) };
 }
 
+/* 路径规划带重试（应对 QPS 超限 CUQPS_HAS_EXCEEDED_THE_LIMIT / 网络抖动） */
+async function routeRetry(mode, o, d, tries) {
+  let lastErr;
+  for (let k = 0; k < (tries || 3); k++) {
+    try { return await route(mode, o, d); }
+    catch (e) {
+      lastErr = e;
+      const msg = String(e && e.message || e);
+      const qps = /CUQPS|LIMIT|qps/i.test(msg);
+      await new Promise((r) => setTimeout(r, qps ? 600 + k * 700 : 300 + k * 400));   // QPS 退避更久
+    }
+  }
+  throw lastErr;
+}
+
 /* ================= 4. 静态地图 ================= */
 function buildMapUrl(o, hospitals, threshold) {
   const inT = hospitals.filter((h) => h.duration <= threshold * 60);
@@ -991,13 +1006,15 @@ async function runInternal() {
     for (let i = 0; i < hosp.length; i++) {
       const h = hosp[i];
       try {
-        const r = await route(mode, origin, h);
+        const r = await routeRetry(mode, origin, h, 3);   // 带退避重试：QPS 超限会自动再试
         results.push(Object.assign({}, h, { distance: r.distance, duration: r.duration, polyline: r.polyline, roads: r.roads || [] }));
       } catch (e) {
         fail++;
-        results.push(Object.assign({}, h, { duration: null }));
+        const msg = String(e && e.message || e);
+        results.push(Object.assign({}, h, { duration: null, err: msg.slice(0, 60) }));
       }
-      await new Promise((r) => setTimeout(r, 120));   // 轻微限速，避免 QPS 超限
+      setLoading(true, '③ 正在计算到达时间（' + (i + 1) + ' / ' + hosp.length + '）…');
+      await new Promise((r) => setTimeout(r, 200));   // 限速 200ms，降低 QPS 超限概率
     }
 
     const dist = await regeo(origin.lng, origin.lat);
@@ -1026,7 +1043,7 @@ async function runInternal() {
     $('#btnMap').disabled = false; $('#btnCsv').disabled = false; $('#btnCopy').disabled = false;
 
     setLoading(false);
-    if (fail) setHint('有 ' + fail + ' 家医院路径规划失败（多为无路网数据），已保留距离并按“未算出”显示。');
+    if (fail) { const qps = results.some((x) => x.err && /CUQPS|LIMIT/i.test(x.err)); setHint('有 ' + fail + ' 家医院路径规划未成功（' + (qps ? '高德接口 QPS 超限，已重试仍失败' : '接口返回异常') + '），已保留距离并按“未算出”显示；点「开始分析」可再试一次。'); }
     toast('分析完成：' + results.length + ' 家医院，评分 ' + sc.score);
   } catch (e) {
     setLoading(false);
