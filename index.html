@@ -520,11 +520,17 @@ async function nearestEms(lng, lat) {
 
 /* ================= 2. POI 搜索（周边医院） ================= */
 async function searchHospitals(lng, lat, limit, keyword) {
-  // ① 医院 POI（综合/专科）
-  const base = API + '/place/around?key=' + AMAP_KEY
-    + '&location=' + lng.toFixed(6) + ',' + lat.toFixed(6)
-    + '&types=090100|090200&radius=8000&offset=' + limit + '&page=1&extensions=base&sortrule=distance';
-  const j = await getJSON(base);
+  // ① 医院 POI（综合/专科）：拉 3 页共 75 家候选（按距离），再过滤、去重、取前 N
+  //    原因：城市中心 1km 内常有大量口腔/医美/诊所，若只取 25 家会被它们挤满，真正的医院进不来
+  const pageSize = 25;
+  let pois = [];
+  for (let p = 1; p <= 3; p++) {
+    const url = API + '/place/around?key=' + AMAP_KEY
+      + '&location=' + lng.toFixed(6) + ',' + lat.toFixed(6)
+      + '&types=090100|090200&radius=8000&offset=' + pageSize + '&page=' + p + '&extensions=base&sortrule=distance';
+    try { const j = await getJSON(url); pois = pois.concat(j.pois || []); } catch (e) { break; }
+    if (pois.length < pageSize * p) break;   // 不足一页说明没有更多
+  }
   // ② 若指定了专病中心关键词（胸痛中心 / 卒中中心 / 创伤中心），再搜一次关键词周边，按名称/坐标合并
   let extra = [];
   if (keyword) {
@@ -539,43 +545,54 @@ async function searchHospitals(lng, lat, limit, keyword) {
       }).filter((p) => isFinite(p.lng) && isFinite(p.lat));
     } catch (e) { /* 关键词搜索失败不影响主流程 */ }
   }
-  const main = (j.pois || []).filter((p) => {
-    const n = p.name || '', t = p.type || '';
-    if (/药店|药房|科普馆|医药店/.test(n)) return false;          // 药店/科普馆不算急诊资源
-    if (t.indexOf('药店') >= 0) return false;
-    return true;
-  }).map((p) => {
+
+  // 过滤：药店/科普馆/口腔/医美/诊所/门诊部/颐康照护 等「非急诊医院」
+  const isImplantOrBeauty = (n) => /口腔|牙科|齿科|牙|美容|医美|整形|中医馆|按摩|理疗|健康中心|养生|妇儿保健|月子|洁牙|洗牙|颐康|照护|护理院|养老|日间照料|光电|保养|儿科门诊|育儿|早教/.test(n);
+  const isSmallClinic = (n) => /医疗$|医疗美容|门诊部|诊所/.test(n);
+  // 名称规范化：去掉括号内容、去掉「XX院区/分院/门诊楼/传达室/院史馆」等后缀，便于合并同一家医院
+  const normName = (n) => {
+    let t = String(n || '').replace(/[（(].*?[）)]/g, '').trim();
+    t = t.replace(/(院区|分院|总院|本部|门诊楼|门诊部|院史馆|传达室|急诊|发热门诊|感染楼|住院部|行政部|科研楼|教学康复楼|门诊|南院|北院|东院|西院)+$/g, '').trim();
+    return t;
+  };
+
+  const seen = new Map();
+  const main = [];
+  pois.forEach((p) => {
+    const nm = p.name || '', t = p.type || '';
+    if (/药店|药房|科普馆|医药店/.test(nm)) return;
+    if (t.indexOf('药店') >= 0) return;
+    if (isImplantOrBeauty(nm)) return;
+    if (isSmallClinic(nm)) return;
     const [plng, plat] = (p.location || '').split(',').map(Number);
-    const t = p.type || '';
-    let level = '其他';
-    if (t.indexOf('三级甲等') >= 0) level = '三甲';
-    else if (/卫生服务|卫生院/.test(t + (p.name || ''))) level = '社区';
-    else if (t.indexOf('专科') >= 0) level = '专科';
-    else if (t.indexOf('综合医院') >= 0) level = '综合';
-    else if (t.indexOf('中医') >= 0) level = '中医';
-    // AED 可能性：小机构（诊所/门诊部/口腔/美容/眼科诊所/中医馆）默认「可能没有 AED」
-    const nm = p.name || '';
-    // 小机构才标「可能无 AED」：诊所 / 门诊部 / 齿科 / 卫生室（三甲口腔医院等大机构不标）
-    const smallClinic = /诊所|门诊部|门诊$|齿科|卫生室|美容|整形/.test(nm);
-    return {
-      id: p.id, name: p.name, lng: plng, lat: plat,
+    if (!isFinite(plng) || !isFinite(plat)) return;
+    const k = normName(nm).slice(0, 14);
+    const rec = {
+      id: p.id, name: nm, lng: plng, lat: plat,
       addr: Array.isArray(p.address) ? '' : (p.address || ''),
       tel: Array.isArray(p.tel) ? '' : (p.tel || ''),
       distance: Number(p.distance) || 0,
-      level: level, type: t,
-      aed: smallClinic ? 'none' : 'maybe'
+      level: (t.indexOf('三级甲等') >= 0) ? '三甲'
+        : (/卫生服务|卫生院/.test(t + nm) ? '社区'
+        : (t.indexOf('专科') >= 0 ? '专科'
+        : (t.indexOf('综合医院') >= 0 ? '综合'
+        : (t.indexOf('中医') >= 0 ? '中医' : '其他')))),
+      type: t,
+      aed: isSmallClinic(nm) ? 'none' : 'maybe'
     };
-  }).filter((p) => isFinite(p.lng) && isFinite(p.lat));
+    // 同一家医院（规范化名称相同）只保留距离最近的那条
+    if (!seen.has(k)) { seen.set(k, rec); main.push(rec); }
+  });
 
   // 合并：把「专病中心」标记到同名/同坐标医院上；并把只出现在关键词结果里的专病中心补进来
-  const merged = main.map((h) => Object.assign({}, h));
   extra.forEach((e) => {
-    const hit = merged.find((h) => (h.name.indexOf(e.name) >= 0 || e.name.indexOf(h.name) >= 0) || (Math.abs(h.lng - e.lng) < 0.0009 && Math.abs(h.lat - e.lat) < 0.0009));
+    const en = normName(e.name).slice(0, 14);
+    const hit = main.find((h) => normName(h.name).slice(0, 14) === en || (Math.abs(h.lng - e.lng) < 0.0009 && Math.abs(h.lat - e.lat) < 0.0009));
     if (hit) { hit.special = keyword; }
-    else { merged.push(e); }
+    else { main.push(e); }
   });
-  merged.sort((a, b) => a.distance - b.distance);
-  return merged.slice(0, Math.max(limit, merged.filter((x) => x.special).length));
+  main.sort((a, b) => a.distance - b.distance);
+  return main.slice(0, Math.max(limit, main.filter((x) => x.special).length));
 }
 
 /* ================= 3. 路径规划 ================= */
