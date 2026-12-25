@@ -885,6 +885,27 @@ function drawOnAMap() {
   });
 }
 
+/* 仅「定位」：把地图移到该起点并高亮（不重算医院） */
+function locateOnMap(o) {
+  if (!apMapOk()) return;
+  ensureAMap(() => {
+    const ph = document.getElementById('mapPlaceholder'); if (ph) ph.style.display = 'none';
+    clearMap();
+    const mark = new AMap.CircleMarker({
+      center: [o.lng, o.lat], radius: 8, strokeColor: '#fff', strokeWeight: 2,
+      fillColor: '#0e7490', fillOpacity: 1, zIndex: 30,
+      label: { content: '起点', offset: new AMap.Pixel(0, -34), direction: 'top', style: { backgroundColor: '#0e7490', color: '#fff', padding: '2px 6px', borderRadius: '8px', fontSize: '11px' } }
+    });
+    mark.on('click', () => openInfo([o.lng, o.lat], '<b>起点</b><br>' + esc(o.name) + '<br>' + o.lng.toFixed(5) + ', ' + o.lat.toFixed(5)));
+    mapOverlays.push(mark);
+    amap.add(mapOverlays);
+    try { amap.setZoomAndCenter(15, [o.lng, o.lat], true, 0); } catch (e) { amap.setZoom(15); amap.setCenter([o.lng, o.lat]); }
+    setTimeout(() => { try { amap.setCenter([o.lng, o.lat]); } catch (e) {} }, 120);
+    openInfo([o.lng, o.lat], '<b>已定位</b><br>' + esc(o.name) + '<br>' + o.lng.toFixed(5) + ', ' + o.lat.toFixed(5) + '<br><span style="color:#0e7490">点「开始分析」重算周边医院</span>', mark);
+    const el = document.getElementById('isoNote'); if (el) el.textContent = '';
+  });
+}
+
 function escapeMode(m) { return ({ driving: '驾车', walking: '步行', bicycling: '骑行' })[m] || m; }
 
 let infoWindow = null;
@@ -1147,8 +1168,13 @@ $('#btnGeo').addEventListener('click', async () => {
     setLoading(true, '正在地理编码…');
     const o = await geocode(a);
     $('#lonlat').value = o.lng.toFixed(6) + ',' + o.lat.toFixed(6);
+    o.district = '';
+    state.origin = o;              // 让地图与后续「开始分析」都用这个新起点
+    state.district = '';
+    state.hospitals = [];          // 旧医院的点与新起点不再对应，清空等待重算
+    locateOnMap(o);                // 地图实时定位到新起点
     setLoading(false);
-    toast('已定位：' + o.name);
+    toast('已定位：' + o.name + '（点「开始分析」重算周边医院）');
   } catch (e) { setLoading(false); setHint(e.message || String(e)); }
 });
 $('#btnRun').addEventListener('click', run);
