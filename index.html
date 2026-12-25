@@ -93,6 +93,13 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
 </script>
 <script src="https://webapi.amap.com/maps?v=2.0&key=590aae23cc1ee016b24a1cf8a359cc68&plugin=AMap.Scale,AMap.ToolBar"></script>
 <div class="wrap">
+  <div id="alertBar" style="display:none;margin-bottom:10px;padding:10px 14px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;align-items:center;gap:10px">
+    <span style="font-size:16px">🫀</span>
+    <span style="flex:1"><b>如果是心脏骤停 —— 4 分钟靠送医不可能。</b> 正确的做法是：先拨 120，立刻 CPR（胸外按压 100–120 次/分），并就近取 AED。本页可切到「心脏骤停」看一眼你的位置是否在“4 分钟圈”内。</span>
+    <button class="btn" id="btnAlertGo" style="height:32px;font-size:12px;padding:0 10px;flex:0 0 auto">看看我这儿</button>
+    <button class="btn" id="btnAlertClose" style="height:32px;font-size:12px;padding:0 10px;flex:0 0 auto">知道了</button>
+  </div>
+
   <header>
     <h1>急救时间窗 · 可达性地图<small>选一种急症（卒中 / 心梗 / 创伤）→ 高德找最近的专病中心与医院 → 按医学时间窗判定“来不来得及”</small></h1>
     <div class="badge-row">
@@ -139,7 +146,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
           </select>
         </div>
       </div>
-      <label for="symptom">症状描述 → AI 判急症（可选，也可以直接选下面的类型）</label>
+      <label for="symptom">症状描述 → AI 判急症（可选，也可以直接选下面的类型）<span style="color:var(--primary);font-weight:400"> · 演示：DeepSeek 分诊模式（离线 mock 结果，无需 Key）</span></label>
       <div class="row">
         <input id="symptom" type="text" placeholder="如：胸骨后压榨性疼痛 20 分钟，大汗淋漓">
         <button class="btn primary" id="btnAI" style="flex:0 0 96px">AI 分诊</button>
@@ -244,7 +251,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
 
       <div class="card" style="margin-top:16px">
         <h2>⑥ 高德千舆 · 客流/车流数据（实测导出）</h2>
-        <p class="note" style="margin:0 0 8px">以下数据来自高德千舆「LBS 高级分析」实际任务导出（2026-12-25）：<b>车流</b>=天安门周边 1km 54 条道路 91 条记录；<b>客流</b>=三里屯太古里周边 500m 到达客流画像。当起点在对应区域内时，路线会标注「途经繁忙路段」。</p>
+        <p class="note" style="margin:0 0 8px">以下数据来自高德千舆「LBS 高级分析」实际任务导出（2026-12-25，5 个任务）：<b>车流</b> 4 组 = 天安门 1km（7 天 624,118 辆 / 单日 88,761 辆）+ 上海人民广场 1km（413,696 辆）+ 广州北京路 1km（158,632 辆）；<b>客流</b> = 三里屯太古里 500m 到达客流画像（177,132 台设备）。当起点在对应城市时，路线会标出经过的高车流路段。</p>
         <div id="qyTraffic" style="font-size:13px"></div>
         <div id="qyCrowd" style="font-size:13px;margin-top:10px"></div>
       </div>
@@ -263,7 +270,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
 
 <script>
 /* ===== 高德千舆 · LBS 高级分析 实测数据（2026-12-25 导出；内联，保持单文件） ===== */
-window.QIANYU = {"source":"高德千舆 · LBS 高级分析（2026-12-25 实测导出）","traffic":{"东长安街":{"v":24121,"t":25453},"西长安街":{"v":22635,"t":23522},"南河沿大街":{"v":7212,"t":7951},"人大会堂西路":{"v":4027,"t":4182},"正义路":{"v":3687,"t":3896},"前门东大街":{"v":3242,"t":3327},"南长街":{"v":2694,"t":2773},"北长街":{"v":2390,"t":2428},"广场东侧路":{"v":1979,"t":2045},"大阮府胡同":{"v":1971,"t":2023},"南池子大街":{"v":1638,"t":1810},"广场西侧路":{"v":1503,"t":1538},"大甜水井胡同":{"v":1329,"t":1366},"东华门大街":{"v":1231,"t":1361},"王府井西街":{"v":1213,"t":1317},"北池子大街":{"v":1131,"t":1157},"霞公府街":{"v":1022,"t":1117},"红井胡同":{"v":1009,"t":1046},"晨光街":{"v":899,"t":960},"石碑胡同":{"v":805,"t":877},"大纱帽胡同":{"v":760,"t":783},"兵部洼胡同":{"v":535,"t":549},"东绒线胡同":{"v":324,"t":338},"西交民巷":{"v":281,"t":307},"普渡寺前巷":{"v":159,"t":193},"南口袋胡同":{"v":156,"t":159},"新大路":{"v":152,"t":161},"东交民巷":{"v":119,"t":128},"磁器库胡同":{"v":92,"t":94},"普渡寺东巷":{"v":89,"t":94},"西华门大街":{"v":57,"t":58},"普渡寺西巷":{"v":48,"t":56},"菖蒲河沿":{"v":45,"t":48},"南湾子胡同":{"v":44,"t":44},"东华门路":{"v":24,"t":26},"菜厂胡同":{"v":20,"t":23},"北湾子胡同":{"v":20,"t":20},"智德前巷":{"v":18,"t":19},"织女桥东河沿":{"v":17,"t":21},"缎库胡同":{"v":12,"t":14},"大宴乐胡同":{"v":10,"t":10},"华龙街":{"v":8,"t":8},"灯笼库胡同":{"v":8,"t":8},"普渡寺后巷":{"v":5,"t":5},"飞龙桥胡同":{"v":5,"t":5},"磁器库北巷":{"v":3,"t":3},"南文昌胡同":{"v":2,"t":2},"前门西大街辅路":{"v":2,"t":2},"东安福胡同":{"v":2,"t":2},"川店胡同":{"v":2,"t":2},"故宫东门外":{"v":1,"t":1},"前红井胡同":{"v":1,"t":1},"东文昌胡同":{"v":1,"t":1},"西文昌胡同":{"v":1,"t":1}},"crowd":{"性别":{"男占比":0.5656,"女占比":0.4344},"年龄":{"19-24岁占比":0.2011,"25-29岁占比":0.3678,"30-34岁占比":0.0926,"35-39岁占比":0.1157,"40-44岁占比":0.0722,"45-49岁占比":0.057,"50-54岁占比":0.0451,"55-59岁占比":0.02,"60-64岁占比":0.0143,"65岁以上占比":0.0142},"学历":{"专科占比":0.1306,"本科占比":0.6437,"硕士占比":0.2115,"博士占比":0.0142},"是否有车":{"有车占比":0.2389},"资产等级":{"等级1占比":0.0582,"等级2占比":0.132,"等级3占比":0.4263,"等级4占比":0.3835},"消费水平":{"等级1占比":0.0548,"等级2占比":0.1315,"等级3占比":0.2742,"等级4占比":0.5395}},"traffic_meta":{"location":"116.397463,39.909187周边1000米","date":"20261223","generated":""},"traffic_total":{"vehicles":88761,"trips":93335,"roads":54,"records":91},"crowd_meta":{"range":"116.45399,39.934871周边500米","date":"20261223 至 20261223（1 个自然日）","arrival":177132,"grids":78,"profile":"有可用画像"}};
+window.QIANYU = {"source":"高德千舆 · LBS 高级分析（2026-12-25 实测导出；5 个任务）","traffic":{"tiananmen_7d":{"label":"天安门周边 1km · 7 天（12-16~12-22）","days":7,"vehicles":624118,"trips":656007,"roads":59,"records":657,"byRoad":{"东长安街":{"v":168763,"t":177571},"西长安街":{"v":159479,"t":165567},"南河沿大街":{"v":48370,"t":53620},"人大会堂西路":{"v":29178,"t":30630},"正义路":{"v":24929,"t":26115},"前门东大街":{"v":23620,"t":24424},"南长街":{"v":19231,"t":19928},"北长街":{"v":17119,"t":17408},"大阮府胡同":{"v":12524,"t":12888},"广场东侧路":{"v":12329,"t":12836},"南池子大街":{"v":10011,"t":10937},"王府井西街":{"v":9769,"t":10464},"大甜水井胡同":{"v":9736,"t":9950},"广场西侧路":{"v":9712,"t":9936},"东华门大街":{"v":8481,"t":9285},"霞公府街":{"v":8153,"t":8863},"北池子大街":{"v":8134,"t":8396},"石碑胡同":{"v":7407,"t":8234},"红井胡同":{"v":7317,"t":7436},"大纱帽胡同":{"v":6154,"t":6314},"晨光街":{"v":6129,"t":6603},"兵部洼胡同":{"v":4484,"t":4601},"东绒线胡同":{"v":2842,"t":2886},"西交民巷":{"v":1836,"t":2000},"南口袋胡同":{"v":1300,"t":1341},"普渡寺前巷":{"v":1224,"t":1466},"新大路":{"v":858,"t":896},"磁器库胡同":{"v":831,"t":867},"普渡寺东巷":{"v":765,"t":828},"东交民巷":{"v":714,"t":768},"南湾子胡同":{"v":493,"t":533},"西华门大街":{"v":449,"t":466},"普渡寺西巷":{"v":290,"t":335},"北湾子胡同":{"v":240,"t":256},"菖蒲河沿":{"v":190,"t":221},"菜厂胡同":{"v":149,"t":155},"东华门路":{"v":146,"t":146},"智德前巷":{"v":145,"t":152},"缎库胡同":{"v":120,"t":148},"织女桥东河沿":{"v":91,"t":107},"灯笼库胡同":{"v":53,"t":54},"普渡寺后巷":{"v":50,"t":59},"大宴乐胡同":{"v":49,"t":53},"东安福胡同":{"v":49,"t":51},"南文昌胡同":{"v":43,"t":45},"华龙街":{"v":35,"t":38},"飞龙桥胡同":{"v":31,"t":31},"前红井胡同":{"v":14,"t":14},"文书巷":{"v":13,"t":13},"东文昌胡同":{"v":12,"t":13},"故宫东门外":{"v":11,"t":11},"西文昌胡同":{"v":10,"t":11},"川店胡同":{"v":7,"t":7},"智德西巷":{"v":7,"t":7},"北池子头条":{"v":6,"t":7},"磁器库北巷":{"v":6,"t":6},"前门西大街辅路":{"v":4,"t":4},"老北京风情街":{"v":4,"t":4},"万庆巷":{"v":2,"t":2}}},"tiananmen_1d":{"label":"天安门周边 1km · 单日（12-23）","days":1,"vehicles":88761,"trips":93335,"roads":54,"records":91,"byRoad":{"东长安街":{"v":24121,"t":25453},"西长安街":{"v":22635,"t":23522},"南河沿大街":{"v":7212,"t":7951},"人大会堂西路":{"v":4027,"t":4182},"正义路":{"v":3687,"t":3896},"前门东大街":{"v":3242,"t":3327},"南长街":{"v":2694,"t":2773},"北长街":{"v":2390,"t":2428},"广场东侧路":{"v":1979,"t":2045},"大阮府胡同":{"v":1971,"t":2023},"南池子大街":{"v":1638,"t":1810},"广场西侧路":{"v":1503,"t":1538},"大甜水井胡同":{"v":1329,"t":1366},"东华门大街":{"v":1231,"t":1361},"王府井西街":{"v":1213,"t":1317},"北池子大街":{"v":1131,"t":1157},"霞公府街":{"v":1022,"t":1117},"红井胡同":{"v":1009,"t":1046},"晨光街":{"v":899,"t":960},"石碑胡同":{"v":805,"t":877},"大纱帽胡同":{"v":760,"t":783},"兵部洼胡同":{"v":535,"t":549},"东绒线胡同":{"v":324,"t":338},"西交民巷":{"v":281,"t":307},"普渡寺前巷":{"v":159,"t":193},"南口袋胡同":{"v":156,"t":159},"新大路":{"v":152,"t":161},"东交民巷":{"v":119,"t":128},"磁器库胡同":{"v":92,"t":94},"普渡寺东巷":{"v":89,"t":94},"西华门大街":{"v":57,"t":58},"普渡寺西巷":{"v":48,"t":56},"菖蒲河沿":{"v":45,"t":48},"南湾子胡同":{"v":44,"t":44},"东华门路":{"v":24,"t":26},"菜厂胡同":{"v":20,"t":23},"北湾子胡同":{"v":20,"t":20},"智德前巷":{"v":18,"t":19},"织女桥东河沿":{"v":17,"t":21},"缎库胡同":{"v":12,"t":14},"大宴乐胡同":{"v":10,"t":10},"华龙街":{"v":8,"t":8},"灯笼库胡同":{"v":8,"t":8},"普渡寺后巷":{"v":5,"t":5},"飞龙桥胡同":{"v":5,"t":5},"磁器库北巷":{"v":3,"t":3},"南文昌胡同":{"v":2,"t":2},"前门西大街辅路":{"v":2,"t":2},"东安福胡同":{"v":2,"t":2},"川店胡同":{"v":2,"t":2},"故宫东门外":{"v":1,"t":1},"前红井胡同":{"v":1,"t":1},"东文昌胡同":{"v":1,"t":1},"西文昌胡同":{"v":1,"t":1}}},"sh_rmgc":{"label":"上海人民广场 1km · 单日（12-23）","days":1,"vehicles":413696,"trips":436582,"roads":118,"records":230,"byRoad":{"南北高架路":{"v":54079,"t":56290},"延安高架路":{"v":36704,"t":38093},"延安东路立交桥":{"v":32342,"t":33431},"延安东路":{"v":29712,"t":30798},"成都北路":{"v":15769,"t":16646},"西藏南路":{"v":14905,"t":15957},"延安高架路入口":{"v":14433,"t":14622},"西藏中路":{"v":13241,"t":14713},"南北高架路入口":{"v":11795,"t":12018},"重庆中路":{"v":11469,"t":11730},"延安东路辅路":{"v":11106,"t":11481},"延安高架路出口":{"v":9590,"t":9744},"淮海中路":{"v":8920,"t":9714},"人民路":{"v":7920,"t":8414},"重庆南路":{"v":6734,"t":6817},"南北高架路出口":{"v":6481,"t":6548},"南京西路":{"v":5981,"t":6667},"淮海东路":{"v":5433,"t":5685},"北京西路":{"v":5339,"t":5733},"威海路":{"v":4948,"t":5372},"黄陂南路":{"v":4819,"t":5222},"九江路":{"v":4524,"t":5272},"重庆南路辅路":{"v":4524,"t":4583},"黄陂北路":{"v":4513,"t":4921},"成都北路辅路":{"v":3761,"t":4002},"太仓路":{"v":3744,"t":4217},"福州路":{"v":3548,"t":4048},"延安中路辅路":{"v":3186,"t":3234},"浙江中路":{"v":3171,"t":3665},"湖北路":{"v":2985,"t":3291},"金陵中路":{"v":2797,"t":3186},"延安中路":{"v":2402,"t":2399},"福建中路":{"v":2367,"t":2616},"重庆中路辅路":{"v":2301,"t":2352},"凤阳路":{"v":2277,"t":2555},"北京东路":{"v":2146,"t":2202},"金陵东路":{"v":2088,"t":2237},"马当路":{"v":1981,"t":2166},"武胜路":{"v":1948,"t":2066},"长乐路":{"v":1933,"t":1965},"金陵西路":{"v":1927,"t":2005},"汉口路":{"v":1790,"t":2049},"人民大道":{"v":1784,"t":1974},"广东路":{"v":1745,"t":1993},"大沽路":{"v":1564,"t":1721},"嵩山路":{"v":1391,"t":1592},"湖滨路":{"v":1369,"t":1418},"黄河路":{"v":1257,"t":1395},"吉安路":{"v":1248,"t":1354},"新昌路":{"v":1239,"t":1366},"广西北路":{"v":1231,"t":1371},"柳林路":{"v":1214,"t":1352},"济南路":{"v":1174,"t":1301},"云南南路":{"v":1105,"t":1241},"太仓东路":{"v":1105,"t":1121},"普安路":{"v":1095,"t":1247},"广西南路":{"v":1063,"t":1119},"云南中路":{"v":1063,"t":1183},"海口路":{"v":1025,"t":1055},"山东中路":{"v":991,"t":1032},"成都南路":{"v":935,"t":971},"重庆北路":{"v":840,"t":896},"天津路":{"v":746,"t":847},"桃源路":{"v":734,"t":816},"淡水路":{"v":724,"t":772},"牛庄路":{"v":711,"t":747},"兴安路":{"v":671,"t":734},"浙江南路":{"v":659,"t":711},"盛泽路":{"v":657,"t":689},"巨鹿路":{"v":645,"t":676},"会稽路":{"v":640,"t":682},"老成都北路":{"v":637,"t":643},"寿宁路":{"v":600,"t":619},"贵州路":{"v":582,"t":598},"龙门路":{"v":576,"t":632},"长沙路":{"v":563,"t":618},"雁荡路":{"v":559,"t":576},"宁波路":{"v":553,"t":655},"崇德路":{"v":550,"t":600},"北海路":{"v":534,"t":624},"牯岭路":{"v":520,"t":688},"六合路":{"v":486,"t":532},"露香园路":{"v":479,"t":513},"芝罘路":{"v":469,"t":500},"顺昌路":{"v":463,"t":488},"大境路":{"v":457,"t":503},"宁海东路":{"v":447,"t":503},"山西南路":{"v":295,"t":304},"云南北路":{"v":280,"t":284},"福建南路":{"v":265,"t":280},"望亭路":{"v":257,"t":276},"青莲街":{"v":249,"t":286},"江阴路":{"v":235,"t":273},"青海路":{"v":191,"t":209},"靖远街":{"v":182,"t":190},"永寿路":{"v":121,"t":133},"南京路步行街":{"v":115,"t":118},"老重庆中路":{"v":100,"t":111},"温州路":{"v":98,"t":106},"白河路":{"v":94,"t":109},"高墩街":{"v":79,"t":83},"人民大道辅路":{"v":73,"t":79},"山东南路":{"v":63,"t":65},"兴业路":{"v":56,"t":56},"平望街":{"v":34,"t":38},"汕头路":{"v":31,"t":36},"连云路":{"v":30,"t":34},"宁海西路":{"v":26,"t":27},"柳泉弄":{"v":23,"t":24},"香粉弄":{"v":22,"t":23},"金华路":{"v":21,"t":21},"武胜路辅路":{"v":7,"t":6},"万竹街":{"v":5,"t":5},"定兴路":{"v":3,"t":3},"大方弄":{"v":3,"t":4},"石潭弄":{"v":3,"t":3},"金陵中路辅路":{"v":1,"t":1},"龙泉园路":{"v":1,"t":1}}},"gz_bjl":{"label":"广州北京路 1km · 单日（12-23）","days":1,"vehicles":158632,"trips":171177,"roads":115,"records":211,"byRoad":{"解放北路":{"v":13169,"t":13540},"解放中路":{"v":12515,"t":13166},"解放南路":{"v":8974,"t":9357},"广州起义路":{"v":6918,"t":8167},"中山五路":{"v":6625,"t":7443},"中山四路":{"v":6264,"t":6955},"江南大道北":{"v":5847,"t":6061},"惠福西路":{"v":5268,"t":5752},"沿江中路":{"v":4915,"t":5136},"解放南路辅路":{"v":4717,"t":5103},"沿江西路":{"v":4360,"t":4586},"解放北路辅路":{"v":4041,"t":4166},"文德路":{"v":3904,"t":4252},"北京路":{"v":3818,"t":4185},"仓边路":{"v":3737,"t":3906},"文明路":{"v":3663,"t":4099},"中山六路":{"v":3537,"t":3659},"一德路":{"v":3441,"t":3839},"万福路":{"v":3373,"t":3813},"吉祥路":{"v":3346,"t":3642},"泰康路":{"v":3219,"t":3597},"八旗二马路":{"v":2936,"t":3159},"大德路":{"v":2513,"t":2811},"滨江中路":{"v":2214,"t":2272},"大南路":{"v":2045,"t":2278},"越华路":{"v":2033,"t":2285},"大新路":{"v":1863,"t":1987},"教育路":{"v":1842,"t":2134},"西湖路":{"v":1758,"t":1991},"解放中路辅路":{"v":1720,"t":1784},"连新路":{"v":1703,"t":1825},"文德南路":{"v":1654,"t":1811},"德政南路":{"v":1648,"t":1757},"府前路":{"v":1488,"t":1531},"侨光路":{"v":1405,"t":1554},"德政中路":{"v":1151,"t":1330},"广大路":{"v":1058,"t":1174},"珠光路":{"v":1043,"t":1165},"广卫路":{"v":970,"t":1078},"广仁路":{"v":896,"t":963},"侨光西路":{"v":892,"t":940},"府学西街":{"v":824,"t":924},"正南路":{"v":785,"t":833},"湛塘路":{"v":784,"t":826},"东园路":{"v":773,"t":799},"惠福东路":{"v":761,"t":870},"大马站":{"v":748,"t":815},"六榕路":{"v":615,"t":655},"滨江横路":{"v":420,"t":423},"朝天路":{"v":397,"t":459},"米市路":{"v":379,"t":422},"南堤二马路":{"v":347,"t":400},"光塔路":{"v":324,"t":360},"龙藏街":{"v":276,"t":295},"回龙路":{"v":249,"t":281},"太平沙":{"v":232,"t":240},"东园横路":{"v":232,"t":244},"中山四路辅路":{"v":226,"t":231},"越秀书院街":{"v":194,"t":197},"广德路":{"v":188,"t":192},"禺山路":{"v":158,"t":159},"长兴里":{"v":120,"t":124},"文德东路":{"v":113,"t":125},"聚仁坊":{"v":94,"t":103},"惠新西街":{"v":91,"t":92},"大塘街":{"v":83,"t":87},"步行街":{"v":72,"t":75},"照临巷":{"v":48,"t":50},"秉正街":{"v":47,"t":51},"新民路":{"v":44,"t":46},"象牙街":{"v":44,"t":43},"将军东路":{"v":40,"t":54},"旧仓巷":{"v":35,"t":36},"白米巷":{"v":30,"t":30},"长塘街":{"v":29,"t":29},"仁生里":{"v":29,"t":29},"高华里":{"v":23,"t":23},"厂后街":{"v":20,"t":20},"竹篙巷":{"v":19,"t":19},"禺西二路":{"v":19,"t":20},"榨粉街":{"v":18,"t":19},"仓前直街":{"v":16,"t":16},"绒线街":{"v":13,"t":13},"惠吉西路":{"v":13,"t":13},"濠畔街":{"v":13,"t":13},"广大二巷":{"v":12,"t":13},"木排横街":{"v":11,"t":12},"学宫街":{"v":11,"t":11},"东横街":{"v":11,"t":11},"玉带濠":{"v":9,"t":9},"长堤街夜景绿道":{"v":8,"t":8},"小新街":{"v":8,"t":8},"高第街":{"v":8,"t":8},"增沙街":{"v":8,"t":8},"庙前横":{"v":7,"t":7},"昌兴街":{"v":7,"t":7},"书坊街":{"v":6,"t":6},"将军西路":{"v":5,"t":7},"白薇街":{"v":5,"t":5},"粤华街":{"v":5,"t":5},"西华里":{"v":5,"t":5},"瑞南路":{"v":4,"t":5},"师好巷":{"v":4,"t":4},"玉华坊":{"v":4,"t":4},"槐花前":{"v":4,"t":4},"维新横路":{"v":4,"t":4},"仙邻巷":{"v":3,"t":3},"素波巷":{"v":3,"t":3},"一德路辅路":{"v":2,"t":2},"广中路":{"v":2,"t":2},"贤藏街":{"v":2,"t":2},"走木街":{"v":2,"t":2},"木排新街":{"v":2,"t":2},"清水濠":{"v":1,"t":1},"仰忠街":{"v":1,"t":1}}}},"crew":{"label":"三里屯太古里 500m · 到达客流画像（12-23）","arrival":177132,"grids":78,"profile":{"性别":{"男占比":0.5656,"女占比":0.4344},"年龄":{"19-24岁占比":0.2011,"25-29岁占比":0.3678,"30-34岁占比":0.0926,"35-39岁占比":0.1157,"40-44岁占比":0.0722,"45-49岁占比":0.057,"50-54岁占比":0.0451,"55-59岁占比":0.02,"60-64岁占比":0.0143,"65岁以上占比":0.0142},"学历":{"专科占比":0.1306,"本科占比":0.6437,"硕士占比":0.2115,"博士占比":0.0142},"是否有车":{"有车占比":0.2389},"资产等级":{"等级1占比":0.0582,"等级2占比":0.132,"等级3占比":0.4263,"等级4占比":0.3835},"消费水平":{"等级1占比":0.0548,"等级2占比":0.1315,"等级3占比":0.2742,"等级4占比":0.5395}}}};window.DS_MOCK = {"胸骨后压榨性疼痛20分钟，伴大汗、恶心":{"disease":"mi","confidence":0.93,"reason":"胸骨后压榨性疼痛持续20分钟伴大汗、恶心，为典型急性心肌梗死表现","redFlags":["胸骨后压榨性疼痛持续不缓解","大汗","恶心","需立即心电图及心肌酶检查"]},"突发口角歪斜、右侧肢体无力，说话含糊 1 小时":{"disease":"stroke","confidence":0.95,"reason":"突发口角歪斜、右侧肢体无力伴言语含糊，症状在1小时内出现，符合急性脑卒中表现。","redFlags":["突发局灶性神经功能缺损","症状发作1小时内（溶栓时间窗）","言语含糊","口角歪斜","单侧肢体无力"]},"车祸致左上肢开放性骨折，活动性出血，意识模糊":{"disease":"trauma","confidence":0.95,"reason":"车祸高能量损伤致开放性骨折伴活动性出血及意识模糊，符合严重创伤。","redFlags":["活动性出血","开放性骨折","意识模糊","高能量车祸机制"]},"患者突然倒地，呼之不应，没有呼吸":{"disease":"cardiac","confidence":0.85,"reason":"突然倒地、呼之不应且无呼吸，提示心脏骤停，需立即心肺复苏。","redFlags":["无呼吸","意识丧失","突然倒地"]},"肚子有点不舒服，想问问吃什么药":{"disease":"","confidence":0,"reason":"主诉仅为轻度腹部不适，无急症特征性表现，信息不足无法判断急症类型","redFlags":[]}};
 
 /* ================= 配置 ================= */
 const AMAP_KEY = 'f1226ea742a9ec22629cbfacfcce2c4e';   // 高德 Web 服务 Key（仅演示用）
@@ -401,9 +408,16 @@ async function doTriage() {
   box.style.color = 'var(--muted)';
   box.textContent = '正在分诊…';
   let res = null, src = ''; let llmErr = '';
-  try {
-    if (getLLMKey()) { res = await triageByLLM(text); src = 'llm'; }
-  } catch (e) { src = 'rule-fallback'; llmErr = (e.message || 'LLM 调用失败').slice(0, 60); }
+  // ① 演示模式：命中「DeepSeek 真实调用快照」（离线 mock）
+  const mockKey = Object.keys(window.DS_MOCK || {}).find((k) => text.indexOf(k.slice(0, 12)) >= 0 || k.indexOf(text.slice(0, 12)) >= 0 || k === text);
+  if (mockKey && window.DS_MOCK[mockKey] && window.DS_MOCK[mockKey].disease) {
+    res = Object.assign({}, window.DS_MOCK[mockKey], { source: 'deepseek-mock' }); src = 'llm-mock';
+  }
+  // ② 用户填了自己的 DeepSeek Key（真实在线调用）
+  if (!res) {
+    try { if (getLLMKey()) { res = await triageByLLM(text); src = 'llm'; } }
+    catch (e) { src = 'rule-fallback'; llmErr = (e.message || 'LLM 调用失败').slice(0, 60); }
+  }
   let out;
   if (res) out = res;
   else if (rule) out = { disease: rule.disease, confidence: rule.confidence, reason: rule.tip, hit: rule.hit, source: 'rule' };
@@ -424,7 +438,8 @@ async function doTriage() {
     renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap(); renderQianyu();
   }
   box.style.color = 'var(--ink)';
-  box.innerHTML = '<b>AI 分诊结果：' + dz.label + '</b>（' + (src === 'llm' ? 'DeepSeek' : '规则引擎') + ' · 置信度 ' + Math.round((out.confidence || 0.8) * 100) + '%）<br>' +
+  const srcLabel = src === 'llm' ? 'DeepSeek 在线' : src === 'llm-mock' ? 'DeepSeek（演示快照）' : '规则引擎';
+  box.innerHTML = '<b>AI 分诊结果：' + dz.label + '</b>（' + srcLabel + ' · 置信度 ' + Math.round((out.confidence || 0.8) * 100) + '%）<br>' +
     esc(out.reason || dz.rule) + '<br>→ 已切换急症为「' + dz.label + '」，时间窗自动设为 <b>' + dz.window + ' 分钟</b>，目标 <b>' + dz.center + '</b>' +
     (out.hit && out.hit.length ? '<br><span style="color:var(--muted)">命中关键词：' + esc(out.hit.join('、')) + '</span>' : '') +
     (llmErr ? '<br><span style="color:#b45309">DeepSeek 调用失败（' + esc(llmErr) + '），已回退规则引擎</span>' : '');
@@ -643,28 +658,48 @@ function trafficOnRoute(hospitals) {
 function renderQianyu() {
   const Q = window.QIANYU; if (!Q) return;
   const tv = $('#qyTraffic'), cr = $('#qyCrowd'); if (!tv || !cr) return;
-  const list = Object.entries(Q.traffic || {}).map(([n, o]) => ({ n, v: o.v, t: o.t })).sort((a, b) => b.v - a.v);
-  const tot = Q.traffic_total || {};
-  const inArea = state.origin && state.origin.district && (state.origin.district.indexOf('东城') >= 0 || state.origin.district.indexOf('西城') >= 0);
-  let html = '<div style="font-weight:700;margin-bottom:4px">车流 · 天安门周边 1km（2026-12-23 全天）</div>';
-  html += '<div style="color:var(--muted);font-size:12px;margin-bottom:6px">' + list.length + ' 条道路 / ' + (tot.records || 91) + ' 条记录 · 总车辆 ' + fmtNum(tot.vehicles || 0) + ' 辆 · 总车次 ' + fmtNum(tot.trips || 0) + ' 次' + (inArea ? ' · 起点在区域内' : ' · 起点不在区域内（仅展示）') + '</div>';
-  html += '<div class="chips" style="margin-top:2px">';
-  list.slice(0, 8).forEach((x) => { html += '<span class="chip" style="cursor:default">' + esc(x.n) + ' ' + fmtNum(x.v) + ' 辆</span>'; });
+  const T = Q.traffic || {};
+  const t7 = T.tiananmen_7d, t1 = T.tiananmen_1d, sh = T.sh_rmgc, gz = T.gz_bjl;
+  const fmt = (n) => fmtNum(n);
+  const card = (label, o, extra) => '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fbfdfe"><div style="font-size:12px;color:var(--muted)">' + label + '</div><div style="font-size:18px;font-weight:800;color:var(--primary)">' + fmt(o.vehicles) + '<small style="font-size:12px;color:var(--muted)"> 辆</small></div><div style="font-size:11px;color:var(--muted)">' + o.roads + ' 条道路 · ' + o.records + ' 条记录' + (extra || '') + '</div></div>';
+  let html = '<div style="font-weight:700;margin-bottom:4px">车流 · 高德千舆 LBS 高级分析（实测导出 · 2026-12-25）</div>';
+  html += '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:6px">';
+  if (t7) html += card('天安门 1km · 7 天', t7, ' · 日均 ' + fmt(Math.round(t7.vehicles / 7)));
+  if (t1) html += card('天安门 1km · 单日', t1);
+  if (sh) html += card('上海人民广场 1km', sh);
+  if (gz) html += card('广州北京路 1km', gz);
   html += '</div>';
-  const busy = trafficOnRoute(state.hospitals || []);
-  if (busy.length) {
-    html += '<div style="margin-top:8px;padding:8px 10px;background:#fff7ed;border:1px solid #fcd9b6;border-radius:10px"><b style="color:#b45309">⚠ 路线经过高车流路段：</b>'
-      + busy.map((b) => esc(b.n) + '（' + fmtNum(b.v) + ' 辆/日）').join('、')
-      + '<span style="color:var(--muted)">　→ 早晚高峰、或急救转运时，这一段更可能堵；估算到达时间请留余量。</span></div>';
-  } else if (state.hospitals && state.hospitals.length) {
-    html += '<div style="margin-top:8px;color:var(--muted);font-size:12px">当前路线的道路名未匹配到千舆车流表（该表仅覆盖天安门 1km 范围）。</div>';
+
+  const topList = (o, n, title) => {
+    const list = Object.entries(o.byRoad).map(([k, v]) => ({ n: k, v: v.v })).sort((a, b) => b.v - a.v).slice(0, n);
+    return '<div style="font-size:12px;color:var(--muted);margin-top:8px;margin-bottom:4px">' + title + '（共 ' + fmt(o.vehicles) + ' 辆 / ' + fmt(o.trips) + ' 车次）</div><div class="chips" style="margin-top:2px">' + list.map((x) => '<span class="chip" style="cursor:default">' + esc(x.n) + ' ' + fmt(x.v) + ' 辆</span>').join('') + '</div>';
+  };
+  if (t7) html += topList(t7, 6, '天安门周边 1km · 7 天 Top 路段（12-16~12-22）');
+  if (sh) html += topList(sh, 5, '上海人民广场 1km · Top 路段（12-23）');
+  if (gz) html += topList(gz, 5, '广州北京路 1km · Top 路段（12-23）');
+
+  // 路线高车流提示（按起点城市匹配）
+  const dist = (state.origin && state.origin.district) || '';
+  const tbl = dist.indexOf('上海') >= 0 ? sh : (dist.indexOf('广州') >= 0 ? gz : (dist.indexOf('北京') >= 0 || dist.indexOf('东城') >= 0 || dist.indexOf('西城') >= 0 ? t7 : null));
+  if (state.hospitals && state.hospitals.length && tbl) {
+    const inT = state.hospitals.filter((h) => h.duration != null && h.duration <= state.threshold * 60).sort((a, b) => a.duration - b.duration);
+    const hit = new Map();
+    inT.slice(0, 3).forEach((h) => (h.roads || []).forEach((r) => {
+      const k = Object.keys(tbl.byRoad).find((n) => n === r || r.indexOf(n) >= 0 || n.indexOf(r) >= 0);
+      if (k) hit.set(k, Math.max(hit.get(k) || 0, tbl.byRoad[k].v));
+    }));
+    const busy = Array.from(hit.entries()).map(([n, v]) => ({ n, v })).sort((a, b) => b.v - a.v).slice(0, 3);
+    if (busy.length) {
+      html += '<div style="margin-top:8px;padding:8px 10px;background:#fff7ed;border:1px solid #fcd9b6;border-radius:10px"><b style="color:#b45309">⚠ 路线经过高车流路段：</b>'
+        + busy.map((b) => esc(b.n) + '（' + fmt(b.v) + ' 辆/日）').join('、')
+        + '<span style="color:var(--muted)">　→ ' + tbl.label.split(' ')[0] + '千舆车流表命中；早晚高峰、急救转运时这一段更可能堵，估算到达时间请留余量。</span></div>';
+    }
   }
   tv.innerHTML = html;
 
-  const meta = Q.crowd_meta || {};
-  const prof = Q.crowd || {};
-  let c = '<div style="font-weight:700;margin-bottom:4px">客流 · 三里屯太古里周边 500m（2026-12-23）</div>';
-  c += '<div style="color:var(--muted);font-size:12px;margin-bottom:6px">精确去重到达 <b style="color:var(--ink)">' + fmtNum(meta.arrival || 0) + '</b> 台设备 · 命中 ' + (meta.grids || 78) + ' 个网格 · 客群画像：'
+  const C = Q.crew || {}; const prof = C.profile || {};
+  let c = '<div style="font-weight:700;margin-bottom:4px">客流 · ' + esc(C.label || '') + '</div>';
+  c += '<div style="color:var(--muted);font-size:12px;margin-bottom:4px">精确去重到达 <b style="color:var(--ink)">' + fmtNum(C.arrival || 0) + '</b> 台设备 · 命中 ' + (C.grids || 78) + ' 个网格 · 客群画像：'
     + (prof['性别'] ? '男 ' + Math.round((prof['性别']['男占比'] || 0) * 100) + '%' : '')
     + '，' + (prof['年龄'] ? '25-29 岁 ' + Math.round((prof['年龄']['25-29岁占比'] || 0) * 100) + '% 为主' : '')
     + '，本科及以上 ' + (prof['学历'] ? Math.round(((prof['学历']['本科占比'] || 0) + (prof['学历']['硕士占比'] || 0)) * 100) + '%' : '—')
@@ -1118,6 +1153,15 @@ $('#btnGeo').addEventListener('click', async () => {
 });
 $('#btnRun').addEventListener('click', run);
 $('#btnAI').addEventListener('click', doTriage);
+$('#btnAlertClose').addEventListener('click', () => { $('#alertBar').style.display = 'none'; });
+$('#btnAlertGo').addEventListener('click', () => {
+  $('#alertBar').style.display = 'none';
+  $('#disease').value = 'cardiac';
+  $('#threshold').value = '4';
+  renderDiseaseHint(diseaseOrDefault('cardiac'));
+  if (state.hospitals.length) { state.disease = 'cardiac'; state.threshold = 4; const sc = scoreOf(state.hospitals, state.threshold); state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; state.breakdown = sc.breakdown; renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap(); }
+  toast('已切到「心脏骤停」· 时间窗 4 分钟', false);
+});
 (function initKeyUI(){
   const el=$('#llmKey'), st=$('#keyState');
   function show(){ const k=getLLMKey(); if(st) st.textContent = k ? ('已保存：' + k.slice(0,6) + '…（仅存本机浏览器）') : '未填 Key：将使用内置规则引擎'; if(el) el.value=''; }
@@ -1179,7 +1223,9 @@ $('#mode').addEventListener('change', () => { if (state.hospitals.length) run();
 $('#limit').addEventListener('change', () => { if (state.hospitals.length) run(); });
 
 /* 首次进入：自动跑一次默认地址，打开就能看到结果 */
-window.addEventListener('load', () => { renderDiseaseHint(diseaseOrDefault('stroke')); renderQianyu(); setTimeout(() => { if (!state.hospitals.length) run(); }, 250); });
+window.addEventListener('load', () => { renderDiseaseHint(diseaseOrDefault('stroke')); renderQianyu();
+  try { if (localStorage.getItem('gh_alert_off') !== '1') { const ab = $('#alertBar'); if (ab) ab.style.display = 'flex'; } } catch (e) {}
+  $('#btnAlertClose') && $('#btnAlertClose').addEventListener('click', () => { try { localStorage.setItem('gh_alert_off','1'); } catch (e) {} }); setTimeout(() => { if (!state.hospitals.length) run(); }, 250); });
 </script>
 </body>
 </html>
