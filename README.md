@@ -65,3 +65,15 @@ v3.0 新增：
 | 缺血性卒中 | 溶栓 4.5 小时 / 取栓 6 小时 | 《中国急性缺血性卒中诊治指南 2023》 |
 
 > 国家卫健委 2023-11-15 发布会：正在推“一小时急救圈”——有症状到达医院的时间原则上不超过 1 小时（指的是**院前+院内总时长**，不是“送到医院就没事了”）。
+
+
+## 高德 MCP 版实现（mcp_quick.js）
+
+除网页外，另提供一份通过高德 MCP Server（`npx @amap/amap-maps-mcp-server`，stdio）调用同一套能力的脚本：
+
+```bash
+AMAP_MAPS_API_KEY=你的Web服务Key node mcp_quick.js "北京市东城区天安门" 卒中
+```
+
+调用 `maps_geo` → `maps_around_search`（卒中中心 / 胸痛中心 / 创伤中心）→ `maps_search_detail` → `maps_direction_driving` → `maps_weather`，输出时间窗内可达家数、最快到达与天气。
+实测（2026-12-25，卒中）：6/6 在 270 分钟时间窗内，最快 17 分钟（北京医院）。
