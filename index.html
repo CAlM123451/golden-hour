@@ -707,7 +707,7 @@ function trafficOnRoute(hospitals) {
 }
 
 function renderQianyu() {
-  const Q = window.QIANYU; if (!Q) return;
+  if (!window.QY) return;
   const tv = $('#qyTraffic'), cr = $('#qyCrowd'); if (!tv || !cr) return;
   const fmt = (n) => fmtNum(n);
   // 车流卡（按总车辆排序）
