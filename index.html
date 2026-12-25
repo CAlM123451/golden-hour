@@ -49,7 +49,7 @@ input:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(1
 .mapbox img{display:block;width:100%;height:auto;min-height:280px;object-fit:cover}
 @media(max-width:640px){.mapbox img{min-height:200px}.stat b{font-size:19px}}
 .mapbox .placeholder{padding:60px 20px;text-align:center;color:var(--muted)}
-.legend{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;display:flex;gap:12px;align-items:center}
+.legend{position:absolute;left:10px;bottom:10px;flex-wrap:wrap;max-width:calc(100% - 20px);background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;display:flex;gap:12px;align-items:center}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 @keyframes pulseA{0%{box-shadow:0 0 0 0 rgba(14,116,144,.55)}100%{box-shadow:0 0 0 16px rgba(14,116,144,0)}}
 .pinA{display:inline-block;width:14px;height:14px;border-radius:50%;background:#0e7490;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);animation:pulseA 1.6s infinite;vertical-align:-2px}
@@ -209,12 +209,12 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
         <div class="mapbox" id="mapbox" style="height:440px">
           <div id="amapBox" style="position:absolute;left:0;top:0;right:0;bottom:0"></div>
           <div class="placeholder" id="mapPlaceholder" style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#eef4f6">点击左侧「开始分析」，地图会显示起点（蓝色）与周边急诊医院（红/橙/绿）</div>
-        </div>
-        <div class="legend">
-          <span><i class="pinA"></i>起点</span>
-          <span><i class="pinB"></i>阈值内可达</span>
-          <span><i class="pinC"></i>超时</span>
-          <span style="color:var(--muted)">高德 JS API 2.0 · 底图 © 高德地图</span>
+          <div class="legend" style="pointer-events:none;z-index:5">
+            <span><i class="pinA"></i>起点</span>
+            <span><i class="pinB"></i>阈值内可达</span>
+            <span><i class="pinC"></i>超时</span>
+            <span style="color:var(--muted)">高德 JS API 2.0 · 底图 © 高德地图</span>
+          </div>
         </div>
         <div id="isoNote" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
         <div class="summary" id="summary"></div>
