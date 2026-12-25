@@ -243,7 +243,14 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
       </div>
 
       <div class="card" style="margin-top:16px">
-        <h2>⑥ 结论与建议</h2>
+        <h2>⑥ 高德千舆 · 客流/车流数据（实测导出）</h2>
+        <p class="note" style="margin:0 0 8px">以下数据来自高德千舆「LBS 高级分析」实际任务导出（2026-12-25）：<b>车流</b>=天安门周边 1km 54 条道路 91 条记录；<b>客流</b>=三里屯太古里周边 500m 到达客流画像。当起点在对应区域内时，路线会标注「途经繁忙路段」。</p>
+        <div id="qyTraffic" style="font-size:13px"></div>
+        <div id="qyCrowd" style="font-size:13px;margin-top:10px"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h2>⑦ 结论与建议</h2>
         <div id="advice" class="empty">分析完成后，这里会给出一句话结论与可执行建议。</div>
         <div class="foot">
           说明（v3.0）：本作品用于展示空间智能在「急救可及性」场景下的用法。医院信息来自高德 POI（types=090100|090200：综合医院 / 专科医院），地图由高德 JS API 2.0 渲染（可拖拽/缩放/点击查看医院详情，蓝色折线为阈值内最快路线），
@@ -255,6 +262,9 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
 </div>
 
 <script>
+/* ===== 高德千舆 · LBS 高级分析 实测数据（2026-12-25 导出；内联，保持单文件） ===== */
+window.QIANYU = {"source":"高德千舆 · LBS 高级分析（2026-12-25 实测导出）","traffic":{"东长安街":{"v":24121,"t":25453},"西长安街":{"v":22635,"t":23522},"南河沿大街":{"v":7212,"t":7951},"人大会堂西路":{"v":4027,"t":4182},"正义路":{"v":3687,"t":3896},"前门东大街":{"v":3242,"t":3327},"南长街":{"v":2694,"t":2773},"北长街":{"v":2390,"t":2428},"广场东侧路":{"v":1979,"t":2045},"大阮府胡同":{"v":1971,"t":2023},"南池子大街":{"v":1638,"t":1810},"广场西侧路":{"v":1503,"t":1538},"大甜水井胡同":{"v":1329,"t":1366},"东华门大街":{"v":1231,"t":1361},"王府井西街":{"v":1213,"t":1317},"北池子大街":{"v":1131,"t":1157},"霞公府街":{"v":1022,"t":1117},"红井胡同":{"v":1009,"t":1046},"晨光街":{"v":899,"t":960},"石碑胡同":{"v":805,"t":877},"大纱帽胡同":{"v":760,"t":783},"兵部洼胡同":{"v":535,"t":549},"东绒线胡同":{"v":324,"t":338},"西交民巷":{"v":281,"t":307},"普渡寺前巷":{"v":159,"t":193},"南口袋胡同":{"v":156,"t":159},"新大路":{"v":152,"t":161},"东交民巷":{"v":119,"t":128},"磁器库胡同":{"v":92,"t":94},"普渡寺东巷":{"v":89,"t":94},"西华门大街":{"v":57,"t":58},"普渡寺西巷":{"v":48,"t":56},"菖蒲河沿":{"v":45,"t":48},"南湾子胡同":{"v":44,"t":44},"东华门路":{"v":24,"t":26},"菜厂胡同":{"v":20,"t":23},"北湾子胡同":{"v":20,"t":20},"智德前巷":{"v":18,"t":19},"织女桥东河沿":{"v":17,"t":21},"缎库胡同":{"v":12,"t":14},"大宴乐胡同":{"v":10,"t":10},"华龙街":{"v":8,"t":8},"灯笼库胡同":{"v":8,"t":8},"普渡寺后巷":{"v":5,"t":5},"飞龙桥胡同":{"v":5,"t":5},"磁器库北巷":{"v":3,"t":3},"南文昌胡同":{"v":2,"t":2},"前门西大街辅路":{"v":2,"t":2},"东安福胡同":{"v":2,"t":2},"川店胡同":{"v":2,"t":2},"故宫东门外":{"v":1,"t":1},"前红井胡同":{"v":1,"t":1},"东文昌胡同":{"v":1,"t":1},"西文昌胡同":{"v":1,"t":1}},"crowd":{"性别":{"男占比":0.5656,"女占比":0.4344},"年龄":{"19-24岁占比":0.2011,"25-29岁占比":0.3678,"30-34岁占比":0.0926,"35-39岁占比":0.1157,"40-44岁占比":0.0722,"45-49岁占比":0.057,"50-54岁占比":0.0451,"55-59岁占比":0.02,"60-64岁占比":0.0143,"65岁以上占比":0.0142},"学历":{"专科占比":0.1306,"本科占比":0.6437,"硕士占比":0.2115,"博士占比":0.0142},"是否有车":{"有车占比":0.2389},"资产等级":{"等级1占比":0.0582,"等级2占比":0.132,"等级3占比":0.4263,"等级4占比":0.3835},"消费水平":{"等级1占比":0.0548,"等级2占比":0.1315,"等级3占比":0.2742,"等级4占比":0.5395}},"traffic_meta":{"location":"116.397463,39.909187周边1000米","date":"20261223","generated":""},"traffic_total":{"vehicles":88761,"trips":93335,"roads":54,"records":91},"crowd_meta":{"range":"116.45399,39.934871周边500米","date":"20261223 至 20261223（1 个自然日）","arrival":177132,"grids":78,"profile":"有可用画像"}};
+
 /* ================= 配置 ================= */
 const AMAP_KEY = 'f1226ea742a9ec22629cbfacfcce2c4e';   // 高德 Web 服务 Key（仅演示用）
 const API = 'https://restapi.amap.com/v3';
@@ -411,7 +421,7 @@ async function doTriage() {
     state.disease = out.disease; state.threshold = dz.window;
     const sc = scoreOf(state.hospitals, state.threshold);
     state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; state.breakdown = sc.breakdown;
-    renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap();
+    renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap(); renderQianyu();
   }
   box.style.color = 'var(--ink)';
   box.innerHTML = '<b>AI 分诊结果：' + dz.label + '</b>（' + (src === 'llm' ? 'DeepSeek' : '规则引擎') + ' · 置信度 ' + Math.round((out.confidence || 0.8) * 100) + '%）<br>' +
@@ -512,6 +522,15 @@ async function searchHospitals(lng, lat, limit, keyword) {
 }
 
 /* ================= 3. 路径规划 ================= */
+function collectRoads(steps) {
+  const out = [];
+  (steps || []).forEach((st) => {
+    const r = st.road || '';
+    if (r && out[out.length - 1] !== r) out.push(r);
+  });
+  return out;
+}
+
 function collectPolyline(steps) {
   // 把各 step 的 polyline 拼成完整坐标串，供 JS API 画真实路线
   const out = [];
@@ -531,7 +550,7 @@ async function route(mode, o, d) {
     const r = await fetch(url); const j = await r.json();
     const p = j.data && j.data.paths && j.data.paths[0];
     if (!p) throw new Error('骑行路径规划失败');
-    return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0, polyline: collectPolyline(p.steps) };
+    return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0, polyline: collectPolyline(p.steps), roads: collectRoads(p.steps) };
   }
   const url = API + '/direction/' + mode + '?key=' + AMAP_KEY
     + '&origin=' + o.lng.toFixed(6) + ',' + o.lat.toFixed(6)
@@ -539,7 +558,7 @@ async function route(mode, o, d) {
   const j = await getJSON(url);
   const p = j.route && j.route.paths && j.route.paths[0];
   if (!p) throw new Error((mode === 'driving' ? '驾车' : '步行') + '路径规划失败');
-  return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0, polyline: collectPolyline(p.steps) };
+  return { distance: Number(p.distance) || 0, duration: Number(p.duration) || 0, polyline: collectPolyline(p.steps), roads: collectRoads(p.steps) };
 }
 
 /* ================= 4. 静态地图 ================= */
@@ -601,6 +620,57 @@ function renderSummary() {
     '<div class="stat"><b>' + (fastest != null ? Math.round(fastest / 60) : '—') + '<small style="font-size:12px;color:var(--muted)"> 分钟</small></b><span>阈值内最快（' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + '）</span></div>' +
     '<div class="stat"><b>' + state.hospitals.length + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>周边候选（8km 内）</span></div>';
   if (state.district) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-2px">起点归属：' + esc(state.district) + (state.nearestEms ? ' ｜ 最近急救中心：' + esc(state.nearestEms.name) + '（' + fmtKm(state.nearestEms.distance) + (state.nearestEms.tel ? ' · ' + esc(state.nearestEms.tel) : '') + '）' : '') + (state.weather ? ' ｜ 天气：' + esc(state.weather.weather) + ' ' + esc(state.weather.temp) + '℃ ' + esc(state.weather.wind) + '（高德天气 API）' : '') + (state.traffic ? ' ｜ 实时路况：' + esc(state.traffic.desc) + '（畅通 ' + esc(state.traffic.expedite) + '，拥堵 ' + esc(state.traffic.congested) + '）' : '') + '</div>');
+}
+
+/* ================= 千舆数据：车流（天安门 1km 54 条路）+ 客流（三里屯 500m） ================= */
+function fmtNum(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+function trafficOnRoute(hospitals) {
+  // 返回：窗内最快路线经过的高车流路段（匹配千舆车流表）
+  const Q = window.QIANYU; if (!Q || !Q.traffic) return [];
+  const inT = hospitals.filter((h) => h.duration != null && h.duration <= state.threshold * 60).sort((a, b) => a.duration - b.duration);
+  if (!inT.length) return [];
+  const hit = new Map();
+  inT.slice(0, 3).forEach((h) => {
+    (h.roads || []).forEach((r) => {
+      const k = Object.keys(Q.traffic).find((n) => n === r || r.indexOf(n) >= 0 || n.indexOf(r) >= 0);
+      if (k) { hit.set(k, Math.max(hit.get(k) || 0, Q.traffic[k].v)); }
+    });
+  });
+  return Array.from(hit.entries()).map(([n, v]) => ({ n, v })).sort((a, b) => b.v - a.v).slice(0, 3);
+}
+
+function renderQianyu() {
+  const Q = window.QIANYU; if (!Q) return;
+  const tv = $('#qyTraffic'), cr = $('#qyCrowd'); if (!tv || !cr) return;
+  const list = Object.entries(Q.traffic || {}).map(([n, o]) => ({ n, v: o.v, t: o.t })).sort((a, b) => b.v - a.v);
+  const tot = Q.traffic_total || {};
+  const inArea = state.origin && state.origin.district && (state.origin.district.indexOf('东城') >= 0 || state.origin.district.indexOf('西城') >= 0);
+  let html = '<div style="font-weight:700;margin-bottom:4px">车流 · 天安门周边 1km（2026-12-23 全天）</div>';
+  html += '<div style="color:var(--muted);font-size:12px;margin-bottom:6px">' + list.length + ' 条道路 / ' + (tot.records || 91) + ' 条记录 · 总车辆 ' + fmtNum(tot.vehicles || 0) + ' 辆 · 总车次 ' + fmtNum(tot.trips || 0) + ' 次' + (inArea ? ' · 起点在区域内' : ' · 起点不在区域内（仅展示）') + '</div>';
+  html += '<div class="chips" style="margin-top:2px">';
+  list.slice(0, 8).forEach((x) => { html += '<span class="chip" style="cursor:default">' + esc(x.n) + ' ' + fmtNum(x.v) + ' 辆</span>'; });
+  html += '</div>';
+  const busy = trafficOnRoute(state.hospitals || []);
+  if (busy.length) {
+    html += '<div style="margin-top:8px;padding:8px 10px;background:#fff7ed;border:1px solid #fcd9b6;border-radius:10px"><b style="color:#b45309">⚠ 路线经过高车流路段：</b>'
+      + busy.map((b) => esc(b.n) + '（' + fmtNum(b.v) + ' 辆/日）').join('、')
+      + '<span style="color:var(--muted)">　→ 早晚高峰、或急救转运时，这一段更可能堵；估算到达时间请留余量。</span></div>';
+  } else if (state.hospitals && state.hospitals.length) {
+    html += '<div style="margin-top:8px;color:var(--muted);font-size:12px">当前路线的道路名未匹配到千舆车流表（该表仅覆盖天安门 1km 范围）。</div>';
+  }
+  tv.innerHTML = html;
+
+  const meta = Q.crowd_meta || {};
+  const prof = Q.crowd || {};
+  let c = '<div style="font-weight:700;margin-bottom:4px">客流 · 三里屯太古里周边 500m（2026-12-23）</div>';
+  c += '<div style="color:var(--muted);font-size:12px;margin-bottom:6px">精确去重到达 <b style="color:var(--ink)">' + fmtNum(meta.arrival || 0) + '</b> 台设备 · 命中 ' + (meta.grids || 78) + ' 个网格 · 客群画像：'
+    + (prof['性别'] ? '男 ' + Math.round((prof['性别']['男占比'] || 0) * 100) + '%' : '')
+    + '，' + (prof['年龄'] ? '25-29 岁 ' + Math.round((prof['年龄']['25-29岁占比'] || 0) * 100) + '% 为主' : '')
+    + '，本科及以上 ' + (prof['学历'] ? Math.round(((prof['学历']['本科占比'] || 0) + (prof['学历']['硕士占比'] || 0)) * 100) + '%' : '—')
+    + '，有车 ' + (prof['是否有车'] ? Math.round((prof['是否有车']['有车占比'] || 0) * 100) + '%' : '—') + '</div>';
+  c += '<div style="color:var(--muted);font-size:12px">口径：到达人数为跨网格/跨日期精确去重；画像占比为网格加权（不乘总人数推导）。</div>';
+  cr.innerHTML = c;
 }
 
 function renderBreakdown() {
@@ -846,7 +916,7 @@ async function run() {
       const h = hosp[i];
       try {
         const r = await route(mode, origin, h);
-        results.push(Object.assign({}, h, { distance: r.distance, duration: r.duration, polyline: r.polyline }));
+        results.push(Object.assign({}, h, { distance: r.distance, duration: r.duration, polyline: r.polyline, roads: r.roads || [] }));
       } catch (e) {
         fail++;
         results.push(Object.assign({}, h, { duration: null }));
@@ -876,7 +946,7 @@ async function run() {
     state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; state.breakdown = sc.breakdown;
     state.sortKey = 'duration'; state.sortAsc = true;
 
-    renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap();
+    renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap(); renderQianyu();
     $('#btnMap').disabled = false; $('#btnCsv').disabled = false; $('#btnCopy').disabled = false;
 
     setLoading(false);
@@ -1109,7 +1179,7 @@ $('#mode').addEventListener('change', () => { if (state.hospitals.length) run();
 $('#limit').addEventListener('change', () => { if (state.hospitals.length) run(); });
 
 /* 首次进入：自动跑一次默认地址，打开就能看到结果 */
-window.addEventListener('load', () => { renderDiseaseHint(diseaseOrDefault('stroke')); setTimeout(() => { if (!state.hospitals.length) run(); }, 250); });
+window.addEventListener('load', () => { renderDiseaseHint(diseaseOrDefault('stroke')); renderQianyu(); setTimeout(() => { if (!state.hospitals.length) run(); }, 250); });
 </script>
 </body>
 </html>
