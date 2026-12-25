@@ -564,7 +564,7 @@ async function searchHospitals(lng, lat, limit, keyword) {
     if (t.indexOf('药店') >= 0) return;
     if (isImplantOrBeauty(nm)) return;
     if (isSmallClinic(nm)) return;
-    if (/办公室|医保|财务|挂号|收费|食堂|宿舍|停车场|保卫|行政|设备科|病案|信息科|后勤/.test(nm)) return;  // 医院内行政/科室级 POI
+    if (/办公室|医保|财务|挂号|收费|食堂|宿舍|停车场|保卫|行政|设备科|病案|信息科|后勤|药剂科|药检|制剂|收发|值班|门卫|护士站|保洁|消毒|供应室|被服|煎药|导医|店$/.test(nm)) return;  // 医院内行政/科室级 POI + 门店类
     if (/门诊$/.test(nm)) return;   // 「XX医院XX门诊」= 院区门诊，不是独立急诊医院
     const [plng, plat] = (p.location || '').split(',').map(Number);
     if (!isFinite(plng) || !isFinite(plat)) return;
