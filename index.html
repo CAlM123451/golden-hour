@@ -685,7 +685,7 @@ function renderSummary() {
     '<div class="stat"><b>' + inCount + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>' + state.threshold + ' 分钟时间窗内可达</span></div>' +
     '<div class="stat"><b>' + (fastest != null ? Math.round(fastest / 60) : '—') + '<small style="font-size:12px;color:var(--muted)"> 分钟</small></b><span>阈值内最快（' + ({driving:'驾车',walking:'步行',bicycling:'骑行'}[state.mode]) + '）</span></div>' +
     '<div class="stat"><b>' + state.hospitals.length + '<small style="font-size:12px;color:var(--muted)"> 家</small></b><span>周边候选（8km 内）</span></div>';
-  if (state.district) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-2px">起点归属：' + esc(state.district) + (state.nearestEms ? ' ｜ 最近急救中心：' + esc(state.nearestEms.name) + '（' + fmtKm(state.nearestEms.distance) + (state.nearestEms.tel ? ' · ' + esc(state.nearestEms.tel) : '') + '）' : '') + (state.weather ? ' ｜ 天气：' + esc(state.weather.weather) + ' ' + esc(state.weather.temp) + '℃ ' + esc(state.weather.wind) + '（高德天气 API）' : '') + (state.traffic ? ' ｜ 实时路况：' + esc(state.traffic.desc) + '（畅通 ' + esc(state.traffic.expedite) + '，拥堵 ' + esc(state.traffic.congested) + '）' : '') + '</div>');
+  if (state.district) el.insertAdjacentHTML('beforeend', '<div style="grid-column:1/-1;font-size:12px;color:var(--muted);margin-top:-2px">起点归属：' + esc(state.district) + (state.nearestEms ? ' ｜ 最近急救中心：' + esc(state.nearestEms.name) + '（' + fmtKm(state.nearestEms.distance) + (state.nearestEms.tel ? ' · ' + esc(state.nearestEms.tel) : '') + '）' : '') + (state.weather ? ' ｜ 天气：' + esc(state.weather.weather) + ' ' + esc(state.weather.temp) + '℃ ' + esc(state.weather.wind) + '（高德天气 API）' : '') + (state.traffic ? ' ｜ 实时路况：' + esc(state.traffic.desc) + '（畅通 ' + esc(state.traffic.expedite) + '，拥堵 ' + esc(state.traffic.congested) + '）' : (typeof _trafficQuotaOut !== 'undefined' && _trafficQuotaOut ? ' ｜ 实时路况：今日配额已用完（不影响 POI / 路径规划 / 评分）' : '')) + '</div>');
 }
 
 /* ================= 千舆数据：车流（天安门 1km 54 条路）+ 客流（三里屯 500m） ================= */
@@ -1110,12 +1110,20 @@ function copyReport() {
 
 /* ================= 7a2. 实时交通态势（road traffic：v3/traffic/status/circle） ================= */
 const _trafficCache = new Map();   // key: lng,lat → {t, data}（10 分钟有效）
+let _trafficQuotaOut = false;      // 交通态势日配额用尽后，本次会话不再重复请求（避免每次分析都打一个失败请求）
 async function fetchTraffic(lng, lat) {
+  if (_trafficQuotaOut) return null;
   const ck = lng.toFixed(3) + ',' + lat.toFixed(3);
   const hit = _trafficCache.get(ck);
   if (hit && (Date.now() - hit.t) < 10 * 60 * 1000) return hit.data;
   const url = API + '/traffic/status/circle?key=' + AMAP_KEY + '&location=' + lng.toFixed(6) + ',' + lat.toFixed(6) + '&radius=2000&extensions=all';
-  const j = await getJSON(url);
+  let j;
+  try { j = await getJSON(url); }
+  catch (e) {
+    const msg = String(e && e.message || e);
+    if (/OVER_LIMIT|10044|DAILY_QUERY/i.test(msg)) { _trafficQuotaOut = true; return null; }  // 日配额用尽：静默降级
+    throw e;
+  }
   const ti = j.trafficinfo || {};
   const ev = ti.evaluation || {};
   const roads = ti.roads || [];
