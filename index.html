@@ -481,7 +481,13 @@ async function doTriage() {
 /* ================= 1. 地理编码 ================= */
 async function geocode(address) {
   const url = API + '/geocode/geo?key=' + AMAP_KEY + '&address=' + encodeURIComponent(address) + '&output=JSON';
-  const j = await getJSON(url);
+  let j;
+  try { j = await getJSON(url); }
+  catch (e) {
+    const msg = String(e && e.message || e);
+    if (/ENGINE_RESPONSE_DATA_ERROR|no result|INVALID/i.test(msg)) throw new Error('没找到这个地址：「' + address + '」，换个更具体的地址试试（例：北京市东城区天安门）');
+    throw e;
+  }
   if (!j.geocodes || !j.geocodes.length) throw new Error('没找到这个地址：「' + address + '」，换个更具体的地址试试');
   const g = j.geocodes[0];
   const [lng, lat] = g.location.split(',').map(Number);
@@ -1303,6 +1309,8 @@ $('#chips').addEventListener('click', (e) => {
   const c = e.target.closest('.chip'); if (!c) return;
   $('#addr').value = c.dataset.a; $('#lonlat').value = ''; setHint('');
 });
+// 手动改地址时清空旧经纬度（否则「开始分析」会静默沿用上一个地址的坐标）
+$('#addr').addEventListener('input', () => { $('#lonlat').value = ''; setHint(''); });
 $('#disease').addEventListener('change', () => {
   const dz = diseaseOrDefault($('#disease').value);
   $('#threshold').value = String(dz.window);
