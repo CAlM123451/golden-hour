@@ -23,17 +23,25 @@ h1 small{display:block;font-size:13px;font-weight:400;color:var(--muted);letter-
 .pill.on{background:#e6f6f9;border-color:#a5d8e3;color:#0b6b82}
 .layout{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;align-items:start}
 .layout>*{min-width:0}
+.layout > section.card{position:sticky;top:12px}
+@media(max-width:980px){.layout > section.card{position:static}}
 .card{min-width:0}
 @media(max-width:980px){.layout{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px;min-width:0;max-width:100%}
-.card h2{margin:0 0 10px;font-size:15px;letter-spacing:.3px}
+.card h2{margin:0 0 8px;font-size:14px;letter-spacing:.3px}
+.more-sum{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink)}
+.more-sum:hover{color:var(--primary)}
+.more-sum::before{content:"\25B8 ";color:var(--muted);font-size:12px}
+details[open] .more-sum::before{content:"\25BE ";}
+details summary{list-style:none}
+details summary::-webkit-details-marker{display:none}
 label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px;font-weight:700}
 label:first-of-type{margin-top:0}
-input,select{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 11px;font-size:14px;background:#fff;color:var(--ink);outline:none}
+input,select{width:100%;height:36px;border:1px solid var(--line);border-radius:10px;padding:0 11px;font-size:14px;background:#fff;color:var(--ink);outline:none}
 input:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(14,116,144,.15)}
 .row{display:flex;gap:8px}
 .row>*{flex:1}
-.btn{height:40px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;padding:0 14px}
+.btn{height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;padding:0 14px}
 .btn:hover{border-color:var(--primary);color:var(--primary)}
 .btn.primary{background:linear-gradient(135deg,#0e7490,#0891b2);border-color:#0e7490;color:#fff}
 .btn.primary:hover{filter:brightness(1.06);color:#fff}
@@ -101,23 +109,16 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
   </div>
 
   <header>
-    <h1>急救时间窗 · 可达性地图<small>选一种急症（卒中 / 心梗 / 创伤）→ 高德找最近的专病中心与医院 → 按医学时间窗判定“来不来得及”</small></h1>
-    <div class="badge-row">
-      <span class="pill on">高德 Web 服务 API</span>
-      <span class="pill on">JS API 2.0 交互地图</span>
-      <span class="pill">评分可复核</span>
-      <span class="pill">批量对比</span>
-      <span class="pill">单文件 · 零构建</span>
-    </div>
+    <h1>急救时间窗 · 可达性地图<small>选急症 → 高德找专病中心与医院 → 按医学时间窗判定“来不来得及”</small></h1>
   </header>
 
   <div class="layout">
     <!-- 左侧输入 -->
     <section class="card" aria-label="查询条件">
       <h2>① 查询条件</h2>
-      <label for="addr">起点地址（或手动填经纬度）</label>
+      <label for="addr">起点地址</label>
       <div class="row">
-        <input id="addr" type="text" placeholder="如：北京市东城区天安门 / 皖南医学院" value="北京市东城区天安门">
+        <input id="addr" type="text" placeholder="如：北京西站" value="北京市东城区天安门">
         <button class="btn primary" id="btnGeo" style="flex:0 0 88px">定位</button>
       </div>
       <div class="chips" id="chips">
@@ -126,8 +127,48 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
         <span class="chip" data-a="广州市北京路">北京路</span>
         <span class="chip" data-a="成都市春熙路">春熙路</span>
       </div>
-      <label for="lonlat">经纬度（自动回填，也可手填：经度,纬度）</label>
-      <input id="lonlat" type="text" placeholder="116.397463,39.909187">
+      <details style="margin-top:6px;font-size:12px;color:var(--muted)">
+        <summary style="cursor:pointer">经纬度（可手动填写，如 116.3975,39.9092）</summary>
+        <input id="lonlat" type="text" placeholder="116.397463,39.909187" style="margin-top:6px">
+      </details>
+      <label for="symptom">症状描述 → AI 判急症<span style="color:var(--muted);font-weight:400">（演示：DeepSeek 离线快照）</span></label>
+      <div class="row">
+        <input id="symptom" type="text" placeholder="如：胸骨后压榨性疼痛 20 分钟，大汗淋漓">
+        <button class="btn" id="btnAI" style="flex:0 0 88px">AI 分诊</button>
+      </div>
+      <div class="chips" id="symChips">
+        <span class="chip" data-s="胸骨后压榨性疼痛20分钟，伴大汗、恶心">胸痛大汗</span>
+        <span class="chip" data-s="突发口角歪斜、右侧肢体无力，说话含糊 1 小时">口角歪斜</span>
+        <span class="chip" data-s="车祸致左上肢开放性骨折，活动性出血，意识模糊">车祸出血</span>
+        <span class="chip" data-s="患者突然倒地，呼之不应，没有呼吸">倒地无呼吸</span>
+      </div>
+      <div id="aiBox" class="hint" style="display:none"></div>
+      <details id="llmBox" style="margin-top:6px;font-size:12px;color:var(--muted)">
+        <summary style="cursor:pointer">用 DeepSeek 分诊（可选，填自己的 Key）</summary>
+        <div class="row" style="margin-top:6px">
+          <input id="llmKey" type="password" placeholder="sk-..." autocomplete="off" style="height:34px">
+          <button class="btn" id="btnKeySave" style="flex:0 0 76px;height:34px">保存</button>
+        </div>
+        <div id="keyState" style="margin-top:4px"></div>
+      </details>
+
+      <label for="disease">急症类型</label>
+      <select id="disease">
+        <option value="stroke">卒中（缺血性）· 4.5 小时</option>
+        <option value="mi">急性心肌梗死（STEMI）· 120 分钟</option>
+        <option value="trauma">严重创伤 · 60 分钟</option>
+        <option value="cardiac">心脏骤停 · 4 分钟</option>
+      </select>
+      <label for="threshold">时间窗（分钟，自动填）</label>
+      <select id="threshold">
+        <option value="4">4 分钟</option>
+        <option value="15">15 分钟</option>
+        <option value="30">30 分钟</option>
+        <option value="60">60 分钟</option>
+        <option value="120">120 分钟</option>
+        <option value="270" selected>270 分钟</option>
+        <option value="360">360 分钟</option>
+      </select>
       <div class="row">
         <div>
           <label for="mode">交通方式</label>
@@ -146,55 +187,16 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
           </select>
         </div>
       </div>
-      <label for="symptom">症状描述 → AI 判急症（可选，也可以直接选下面的类型）<span style="color:var(--primary);font-weight:400"> · 演示：DeepSeek 分诊模式（离线 mock 结果，无需 Key）</span></label>
-      <div class="row">
-        <input id="symptom" type="text" placeholder="如：胸骨后压榨性疼痛 20 分钟，大汗淋漓">
-        <button class="btn primary" id="btnAI" style="flex:0 0 96px">AI 分诊</button>
-      </div>
-      <div class="chips" id="symChips">
-        <span class="chip" data-s="胸骨后压榨性疼痛20分钟，伴大汗、恶心">胸痛大汗</span>
-        <span class="chip" data-s="突发口角歪斜、右侧肢体无力，说话含糊 1 小时">口角歪斜</span>
-        <span class="chip" data-s="车祸致左上肢开放性骨折，活动性出血，意识模糊">车祸出血</span>
-        <span class="chip" data-s="患者突然倒地，呼之不应，没有呼吸">倒地无呼吸</span>
-      </div>
-      <div id="aiBox" class="hint" style="display:none"></div>
-      <details id="llmBox" style="margin-top:6px;font-size:12px;color:var(--muted)">
-        <summary style="cursor:pointer">用 DeepSeek 分诊（可选，填入自己的 Key；不填用内置规则）</summary>
-        <div class="row" style="margin-top:6px">
-          <input id="llmKey" type="password" placeholder="sk-..." autocomplete="off" style="height:34px">
-          <button class="btn" id="btnKeySave" style="flex:0 0 76px;height:34px">保存</button>
-        </div>
-        <div id="keyState" style="margin-top:4px"></div>
-      </details>
-
-      <label for="disease">急症类型（决定时间窗与目标中心）</label>
-      <select id="disease">
-        <option value="stroke">卒中（缺血性）· 溶栓时间窗 4.5 小时 / 取栓 6 小时</option>
-        <option value="mi">急性心肌梗死（STEMI）· 再灌注 120 分钟</option>
-        <option value="trauma">严重创伤 · 黄金 1 小时</option>
-        <option value="cardiac">心脏骤停 · 黄金 4 分钟</option>
-      </select>
       <label style="display:flex;align-items:center;gap:6px;margin-top:10px;cursor:pointer">
-        <input type="checkbox" id="isoOn" checked style="width:16px;height:16px;flex:0 0 16px"> <span style="font-weight:400;color:var(--ink)">在地图上显示「时间窗等时圈」（按本次实测车速估算）</span>
+        <input type="checkbox" id="isoOn" checked style="width:16px;height:16px;flex:0 0 16px"> <span style="font-weight:400;color:var(--ink)">显示时间窗等时圈</span>
       </label>
-      <label for="threshold">判定阈值（分钟，会按急症自动填）</label>
-      <select id="threshold">
-        <option value="4">4 分钟</option>
-        <option value="15">15 分钟</option>
-        <option value="30">30 分钟</option>
-        <option value="60">60 分钟</option>
-        <option value="120">120 分钟</option>
-        <option value="270" selected>270 分钟</option>
-        <option value="360">360 分钟</option>
-      </select>
       <div class="hint" id="diseaseHint" style="display:block;color:var(--muted)"></div>
-      <div style="margin-top:14px;display:flex;gap:8px">
+      <div style="margin-top:12px;display:flex;gap:8px">
         <button class="btn primary" id="btnRun" style="flex:1">开始分析</button>
         <button class="btn" id="btnReset">重置</button>
       </div>
       <div class="loading" id="loading"><span class="spin"></span><span id="loadingText">正在调用高德接口…</span></div>
       <div class="hint" id="hint"></div>
-      <p class="note">数据来源：高德开放平台 Web 服务 API（地理编码 / POI 周边搜索（含关键词「胸痛中心」「卒中中心」识别）/ 路径规划）+ JS API 2.0 地图（含静态地图兜底）。<br>评分规则（满分 100）：① 时间窗内每家 +6（封顶 36）；② 时间窗内最快到达占时间窗的比例 ≤10% 得 34 / ≤20% 得 28 / ≤35% 得 22 / ≤50% 得 16 / ≤75% 得 10 / 否则 4；③ 时间窗内有「专病中心」+15，无专病中心但有「三甲或综合」+8；④ 超时每家 −2（最多 −20）。</p>
     </section>
 
     <!-- 右侧结果 -->
@@ -206,7 +208,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
           <button class="btn" id="btnCsv" disabled>导出 CSV</button>
           <button class="btn" id="btnCopy" disabled>复制报告</button>
         </div>
-        <div class="mapbox" id="mapbox" style="height:440px">
+        <div class="mapbox" id="mapbox" style="height:380px">
           <div id="amapBox" style="position:absolute;left:0;top:0;right:0;bottom:0"></div>
           <div class="placeholder" id="mapPlaceholder" style="position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#eef4f6">点击左侧「开始分析」，地图会显示起点（蓝色）与周边急诊医院（红/橙/绿）</div>
           <div class="legend" style="pointer-events:none;z-index:5">
@@ -226,43 +228,43 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
         <div id="tableWrap"><div class="empty">还没有结果。填好左侧地址后点「开始分析」。</div></div>
       </div>
 
-      <div class="card" style="margin-top:16px">
-        <h2>④ 三种交通方式对比（同一地址 · 同一时间窗）</h2>
-        <p class="note" style="margin:0 0 8px">同一个起点、同一个急症与时间窗，分别按 <b>驾车 / 步行 / 骑行</b> 重算到达时间与评分——看看“换个方式去”差多少。</p>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button class="btn" id="btnModeCmp">对比 驾车/步行/骑行</button>
-          <span class="note" style="margin:0" id="modeCmpNote"></span>
-        </div>
-        <div id="modeCmpWrap" style="margin-top:8px"></div>
+      <div class="card" style="margin-top:12px">
+        <details>
+          <summary class="more-sum">④ 三种交通方式对比（驾车 / 步行 / 骑行）</summary>
+          <div style="margin-top:8px">
+            <button class="btn" id="btnModeCmp">对比 驾车 / 步行 / 骑行</button>
+            <span class="note" style="margin-left:6px" id="modeCmpNote"></span>
+          </div>
+          <div id="modeCmpWrap" style="margin-top:8px"></div>
+        </details>
       </div>
 
-      <div class="card" style="margin-top:16px">
-        <h2>⑤ 批量对比：多个地址一起比（区域可达性评估）</h2>
-        <p class="note" style="margin:0 0 8px">一行一个地址（最多 5 个），按当前急症与时间窗逐点评分 → 排出「急救可达性」名次。适合街道/物业/门店选址做覆盖摸底。</p>
-        <textarea id="batchAddrs" rows="3" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;resize:vertical" placeholder="北京市东城区天安门&#10;北京市西城区西单&#10;北京市朝阳区国贸">北京市东城区天安门
+      <div class="card" style="margin-top:12px">
+        <details>
+          <summary class="more-sum">⑤ 批量对比：多个地址一起评分排行</summary>
+          <div style="margin-top:8px">
+            <textarea id="batchAddrs" rows="3" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;resize:vertical" placeholder="一行一个地址（最多 5 个）">北京市东城区天安门
 北京市西城区西单
 北京市朝阳区国贸</textarea>
-        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button class="btn" id="btnBatch">批量评分</button>
-          <span class="note" style="margin:0" id="batchNote"></span>
-        </div>
-        <div id="batchWrap" style="margin-top:8px"></div>
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button class="btn" id="btnBatch">批量评分</button>
+              <span class="note" style="margin:0" id="batchNote"></span>
+            </div>
+            <div id="batchWrap" style="margin-top:8px"></div>
+          </div>
+        </details>
       </div>
 
       <div class="card" style="margin-top:16px">
-        <h2>⑥ 高德千舆 · 客流/车流数据（实测导出）</h2>
-        <p class="note" style="margin:0 0 8px">以下数据来自高德千舆「LBS 高级分析」实际任务导出（2026-12-25，5 个任务）：<b>车流</b> 4 组 = 天安门 1km（7 天 624,118 辆 / 单日 88,761 辆）+ 上海人民广场 1km（413,696 辆）+ 广州北京路 1km（158,632 辆）；<b>客流</b> = 三里屯太古里 500m 到达客流画像（177,132 台设备）。当起点在对应城市时，路线会标出经过的高车流路段。</p>
+        <h2>⑥ 高德千舆 · 车流 / 客流（实测）</h2>
         <div id="qyTraffic" style="font-size:13px"></div>
-        <div id="qyCrowd" style="font-size:13px;margin-top:10px"></div>
+        <div id="qyCrowd" style="font-size:13px;margin-top:8px"></div>
       </div>
 
       <div class="card" style="margin-top:16px">
         <h2>⑦ 结论与建议</h2>
         <div id="advice" class="empty">分析完成后，这里会给出一句话结论与可执行建议。</div>
-        <div class="foot">
-          说明（v3.0）：本作品用于展示空间智能在「急救可及性」场景下的用法。医院信息来自高德 POI（types=090100|090200：综合医院 / 专科医院），地图由高德 JS API 2.0 渲染（可拖拽/缩放/点击查看医院详情，蓝色折线为阈值内最快路线），
-          不含「是否设有急诊科」的官方标注，实际急救请拨打 120。所有调用均在前端完成，不保存任何用户数据。
-        </div>
+        <div class="foot">医院信息来自高德 POI（090100 / 090200），地图由高德 JS API 2.0 渲染；不含“是否设急诊科”标注，仅作可达性示意，实际急救请拨 120。数据不保存。</div>
       </div>
     </section>
   </div>
@@ -292,6 +294,7 @@ let state = {
   score: 0, inCount: 0, outCount: 0,
   sortKey: 'duration',
   sortAsc: true,
+  showAll: false,
   mapImg: null
 };
 
@@ -350,24 +353,28 @@ async function getJSON(url) {
 /* ================= 急症时间窗配置（医学依据见 README/方案文档） ================= */
 const DISEASES = {
   stroke: {
+    key: 'stroke',
     label: '卒中（缺血性）', window: 270, unit: '分钟',
     center: '卒中中心', keyword: '卒中中心',
     rule: '静脉溶栓 4.5 小时（270 分钟）；血管内取栓 6 小时（可延至 24 小时）',
     advice: '优先选「卒中中心」；4.5 小时内可溶栓、6 小时内可取栓。'
   },
   mi: {
+    key: 'mi',
     label: '急性心肌梗死（STEMI）', window: 120, unit: '分钟',
     center: '胸痛中心', keyword: '胸痛中心',
     rule: '再灌注治疗关键窗 120 分钟；直接 PCI 进门-球囊 ≤90 分钟，转运 ≤120 分钟',
     advice: '优先选「胸痛中心」（具备急诊 PCI 能力）；120 分钟内完成再灌注。'
   },
   trauma: {
+    key: 'trauma',
     label: '严重创伤', window: 60, unit: '分钟',
     center: '创伤中心', keyword: '创伤中心',
     rule: '白金 10 分钟（现场止血 / 防窒息）+ 黄金 1 小时（送到有综合救治能力的创伤中心）',
     advice: '优先选「创伤中心」；1 小时内送达具备综合救治能力的医院。'
   },
   cardiac: {
+    key: 'cardiac',
     label: '心脏骤停', window: 4, unit: '分钟',
     center: '就近（含 AED）', keyword: '',
     rule: '黄金 4 分钟：4 分钟内开始心肺复苏 + AED，6 分钟后脑损伤不可逆',
@@ -693,24 +700,17 @@ function renderQianyu() {
   const T = Q.traffic || {};
   const t7 = T.tiananmen_7d, t1 = T.tiananmen_1d, sh = T.sh_rmgc, gz = T.gz_bjl;
   const fmt = (n) => fmtNum(n);
-  const card = (label, o, extra) => '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fbfdfe"><div style="font-size:12px;color:var(--muted)">' + label + '</div><div style="font-size:18px;font-weight:800;color:var(--primary)">' + fmt(o.vehicles) + '<small style="font-size:12px;color:var(--muted)"> 辆</small></div><div style="font-size:11px;color:var(--muted)">' + o.roads + ' 条道路 · ' + o.records + ' 条记录' + (extra || '') + '</div></div>';
-  let html = '<div style="font-weight:700;margin-bottom:4px">车流 · 高德千舆 LBS 高级分析（实测导出 · 2026-12-25）</div>';
-  html += '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:6px">';
-  if (t7) html += card('天安门 1km · 7 天', t7, ' · 日均 ' + fmt(Math.round(t7.vehicles / 7)));
+  const card = (label, o) => '<div style="border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:#fbfdfe"><div style="font-size:11px;color:var(--muted)">' + label + '</div><div style="font-size:16px;font-weight:800;color:var(--primary)">' + fmt(o.vehicles) + '<small style="font-size:11px;color:var(--muted)"> 辆</small></div><div style="font-size:11px;color:var(--muted)">' + o.roads + ' 条道路</div></div>';
+  let html = '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">';
+  if (t7) html += card('天安门 1km · 7 天', t7);
   if (t1) html += card('天安门 1km · 单日', t1);
-  if (sh) html += card('上海人民广场 1km', sh);
-  if (gz) html += card('广州北京路 1km', gz);
+  if (sh) html += card('上海人民广场', sh);
+  if (gz) html += card('广州北京路', gz);
   html += '</div>';
-
-  const topList = (o, n, title) => {
-    const list = Object.entries(o.byRoad).map(([k, v]) => ({ n: k, v: v.v })).sort((a, b) => b.v - a.v).slice(0, n);
-    return '<div style="font-size:12px;color:var(--muted);margin-top:8px;margin-bottom:4px">' + title + '（共 ' + fmt(o.vehicles) + ' 辆 / ' + fmt(o.trips) + ' 车次）</div><div class="chips" style="margin-top:2px">' + list.map((x) => '<span class="chip" style="cursor:default">' + esc(x.n) + ' ' + fmt(x.v) + ' 辆</span>').join('') + '</div>';
-  };
-  if (t7) html += topList(t7, 6, '天安门周边 1km · 7 天 Top 路段（12-16~12-22）');
-  if (sh) html += topList(sh, 5, '上海人民广场 1km · Top 路段（12-23）');
-  if (gz) html += topList(gz, 5, '广州北京路 1km · Top 路段（12-23）');
-
-  // 路线高车流提示（按起点城市匹配）
+  if (t7) {
+    const list = Object.entries(t7.byRoad).map(([k, v]) => ({ n: k, v: v.v })).sort((a, b) => b.v - a.v).slice(0, 3);
+    html += '<div style="font-size:12px;color:var(--muted);margin-top:6px">天安门 7 天最忙路段：' + list.map((x) => esc(x.n) + ' ' + fmt(x.v)).join('、') + '</div>';
+  }
   const dist = (state.origin && state.origin.district) || '';
   const tbl = dist.indexOf('上海') >= 0 ? sh : (dist.indexOf('广州') >= 0 ? gz : (dist.indexOf('北京') >= 0 || dist.indexOf('东城') >= 0 || dist.indexOf('西城') >= 0 ? t7 : null));
   if (state.hospitals && state.hospitals.length && tbl) {
@@ -721,23 +721,12 @@ function renderQianyu() {
       if (k) hit.set(k, Math.max(hit.get(k) || 0, tbl.byRoad[k].v));
     }));
     const busy = Array.from(hit.entries()).map(([n, v]) => ({ n, v })).sort((a, b) => b.v - a.v).slice(0, 3);
-    if (busy.length) {
-      html += '<div style="margin-top:8px;padding:8px 10px;background:#fff7ed;border:1px solid #fcd9b6;border-radius:10px"><b style="color:#b45309">⚠ 路线经过高车流路段：</b>'
-        + busy.map((b) => esc(b.n) + '（' + fmt(b.v) + ' 辆/日）').join('、')
-        + '<span style="color:var(--muted)">　→ ' + tbl.label.split(' ')[0] + '千舆车流表命中；早晚高峰、急救转运时这一段更可能堵，估算到达时间请留余量。</span></div>';
-    }
+    if (busy.length) html += '<div style="margin-top:6px;padding:6px 9px;background:#fff7ed;border:1px solid #fcd9b6;border-radius:8px;font-size:12px"><b style="color:#b45309">⚠ 路线经过高车流路段：</b>' + busy.map((b) => esc(b.n) + '（' + fmt(b.v) + ' 辆/日）').join('、') + '</div>';
   }
   tv.innerHTML = html;
 
   const C = Q.crew || {}; const prof = C.profile || {};
-  let c = '<div style="font-weight:700;margin-bottom:4px">客流 · ' + esc(C.label || '') + '</div>';
-  c += '<div style="color:var(--muted);font-size:12px;margin-bottom:4px">精确去重到达 <b style="color:var(--ink)">' + fmtNum(C.arrival || 0) + '</b> 台设备 · 命中 ' + (C.grids || 78) + ' 个网格 · 客群画像：'
-    + (prof['性别'] ? '男 ' + Math.round((prof['性别']['男占比'] || 0) * 100) + '%' : '')
-    + '，' + (prof['年龄'] ? '25-29 岁 ' + Math.round((prof['年龄']['25-29岁占比'] || 0) * 100) + '% 为主' : '')
-    + '，本科及以上 ' + (prof['学历'] ? Math.round(((prof['学历']['本科占比'] || 0) + (prof['学历']['硕士占比'] || 0)) * 100) + '%' : '—')
-    + '，有车 ' + (prof['是否有车'] ? Math.round((prof['是否有车']['有车占比'] || 0) * 100) + '%' : '—') + '</div>';
-  c += '<div style="color:var(--muted);font-size:12px">口径：到达人数为跨网格/跨日期精确去重；画像占比为网格加权（不乘总人数推导）。</div>';
-  cr.innerHTML = c;
+  cr.innerHTML = '<div style="font-size:12px;color:var(--muted)">客流 · 三里屯太古里 500m（12-23）：到达 <b style="color:var(--ink)">' + fmtNum(C.arrival || 0) + '</b> 台设备 · ' + (C.grids || 78) + ' 个网格 · 男 ' + Math.round((prof['性别'] && prof['性别']['男占比'] || 0) * 100) + '% / 25-29 岁 ' + Math.round((prof['年龄'] && prof['年龄']['25-29岁占比'] || 0) * 100) + '% 为主 · 本科及以上 ' + (prof['学历'] ? Math.round(((prof['学历']['本科占比'] || 0) + (prof['学历']['硕士占比'] || 0)) * 100) + '%' : '—') + ' · 有车 ' + Math.round((prof['是否有车'] && prof['是否有车']['有车占比'] || 0) * 100) + '%</div>';
 }
 
 function renderBreakdown() {
@@ -745,17 +734,17 @@ function renderBreakdown() {
   if (!el) return;
   const b = state.breakdown;
   if (!b) { el.innerHTML = ''; return; }
-  const row = (name, val, max, tone, hint) =>
-    '<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px">' +
-      '<span style="width:172px;color:var(--muted);flex:0 0 172px">' + name + (hint ? ' <span style="color:#94a3b8">' + hint + '</span>' : '') + '</span>' +
-      '<span style="flex:1;background:#eef4f6;border-radius:6px;height:8px;overflow:hidden"><span style="display:block;height:100%;width:' + Math.max(0, Math.min(100, val / max * 100)) + '%;background:' + tone + '"></span></span>' +
-      '<b style="width:52px;text-align:right;flex:0 0 52px">' + (val < 0 ? val : '+' + val) + '</b></div>';
-  el.innerHTML = '<div style="border-top:1px dashed var(--line);padding-top:8px">' +
-    '<div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">评分分解（公开可复核，满分 100）</div>' +
-    row('① 时间窗内医院数', b.count, 36, '#0e7490', '×6，封顶 36') +
-    row('② 最快到达/时间窗', b.fast, 34, '#0891b2', '≤10/20/35/50/75% 分档') +
-    row('③ 专病中心 / 三甲', b.special, 15, '#059669', '专病中心 +15 或三甲 +8') +
-    row('④ 超时扣分', -b.penalty, 20, '#dc2626', '每家 −2，封顶 −20') +
+  const row = (name, val, max, tone) =>
+    '<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12px">' +
+      '<span style="width:118px;color:var(--muted);flex:0 0 118px">' + name + '</span>' +
+      '<span style="flex:1;background:#eef4f6;border-radius:6px;height:7px;overflow:hidden"><span style="display:block;height:100%;width:' + Math.max(0, Math.min(100, val / max * 100)) + '%;background:' + tone + '"></span></span>' +
+      '<b style="width:44px;text-align:right;flex:0 0 44px">' + (val < 0 ? val : '+' + val) + '</b></div>';
+  el.innerHTML = '<div style="border-top:1px dashed var(--line);padding-top:6px">' +
+    '<div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:2px">评分分解（满分 100，可手算复核）</div>' +
+    row('① 时间窗内医院', b.count, 36, '#0e7490') +
+    row('② 最快到达', b.fast, 34, '#0891b2') +
+    row('③ 专病中心/三甲', b.special, 15, '#059669') +
+    row('④ 超时扣分', -b.penalty, 20, '#dc2626') +
     '</div>';
 }
 
@@ -767,8 +756,9 @@ function renderTable() {
     const va = a[k] == null ? 1e12 : a[k], vb = b[k] == null ? 1e12 : b[k];
     return state.sortAsc ? (va > vb ? 1 : va < vb ? -1 : 0) : (va < vb ? 1 : va > vb ? -1 : 0);
   });
+  const SHOW = state.showAll ? th.length : Math.min(6, th.length);
   let rows = '';
-  th.forEach((h, i) => {
+  th.slice(0, SHOW).forEach((h, i) => {
     const ok = h.duration != null && h.duration <= state.threshold * 60;
     rows += '<tr>' +
       '<td>' + (i + 1) + '</td>' +
@@ -783,7 +773,11 @@ function renderTable() {
     '<th class="sortable" data-k="name">医院</th>' +
     '<th class="sortable td-num" data-k="duration">到达时间 ' + (state.sortKey === 'duration' ? (state.sortAsc ? '↑' : '↓') : '') + '</th>' +
     '<th class="sortable td-num" data-k="distance">距离 ' + (state.sortKey === 'distance' ? (state.sortAsc ? '↑' : '↓') : '') + '</th>' +
-    '<th>状态</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    '<th>状态</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    (th.length > 6
+      ? '<div style="text-align:center;padding:6px 0"><button class="btn" id="btnShowAll" style="height:30px;font-size:12px">' + (state.showAll ? '收起，只看前 6 家' : '显示全部 ' + th.length + ' 家 ↓') + '</button></div>'
+      : '');
+  const sa = wrap.querySelector('#btnShowAll'); if (sa) sa.addEventListener('click', () => { state.showAll = !state.showAll; renderTable(); });
   wrap.querySelectorAll('thead th.sortable').forEach((el) => {
     el.addEventListener('click', () => {
       const k = el.dataset.k;
@@ -1037,7 +1031,7 @@ async function runInternal() {
     state.hospitals = results;
     const sc = scoreOf(results, threshold);
     state.score = sc.score; state.inCount = sc.inCount; state.outCount = sc.outCount; state.breakdown = sc.breakdown;
-    state.sortKey = 'duration'; state.sortAsc = true;
+    state.sortKey = 'duration'; state.sortAsc = true; state.showAll = false;
 
     renderSummary(); renderBreakdown(); renderTable(); renderAdvice(); renderMap(); renderQianyu();
     $('#btnMap').disabled = false; $('#btnCsv').disabled = false; $('#btnCopy').disabled = false;
@@ -1279,7 +1273,8 @@ function renderDiseaseHint(dz) {
   const el = $('#diseaseHint');
   if (!el) return;
   el.style.display = 'block';
-  el.innerHTML = '时间窗依据：' + dz.rule + '。<br>目标：' + dz.advice;
+  const short = ({ stroke: '溶栓 4.5h / 取栓 6h → 优先卒中中心', mi: '再灌注 120 分钟 → 优先胸痛中心', trauma: '白金 10 分钟 + 黄金 1 小时 → 优先创伤中心', cardiac: '黄金 4 分钟 → 现场 CPR + AED' })[dz.key || ''];
+  el.innerHTML = short || (dz.rule + ' 。' + dz.advice);
 }
 $('#threshold').addEventListener('change', () => {
   state.threshold = Number($('#threshold').value) || diseaseOrDefault(state.disease).window;
