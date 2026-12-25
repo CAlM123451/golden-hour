@@ -309,9 +309,26 @@ function setHint(msg) {
   const el = $('#hint');
   if (msg) { el.textContent = msg; el.style.display = 'block'; } else { el.style.display = 'none'; el.textContent = ''; }
 }
+let __busy = false;
+function setBusy(on) {
+  // 只在「空闲→忙碌」的第一次记录原始 disabled，避免嵌套 setLoading(true) 把状态记错
+  if (on && __busy) return;                 // 已经忙碌：不再改写 disabled0
+  if (!on && !__busy && !window.__busyEver) return;
+  const wasBusy = __busy;
+  __busy = on;
+  ['#btnGeo', '#btnRun', '#btnAI', '#btnMap', '#btnCsv', '#btnCopy', '#btnBatch', '#btnModeCmp'].forEach((sel) => {
+    const b = $(sel); if (!b) return;
+    if (on && !wasBusy) { b.dataset.disabled0 = b.disabled ? '1' : ''; b.disabled = true; }
+    else if (!on) { b.disabled = (b.dataset.disabled0 === '1'); }
+  });
+  const geo = $('#btnGeo'); if (geo) geo.textContent = on ? '定位中…' : '定位';
+  const runb = $('#btnRun'); if (runb) runb.textContent = on ? '分析中…' : '开始分析';
+  window.__busyEver = on ? true : window.__busyEver;
+}
 function setLoading(on, text) {
   $('#loading').classList.toggle('show', on);
   if (text) $('#loadingText').textContent = text;
+  setBusy(on);
 }
 function toast(msg, bad) {
   const d = document.createElement('div');
@@ -900,6 +917,7 @@ function locateOnMap(o) {
     mapOverlays.push(mark);
     amap.add(mapOverlays);
     try { amap.setZoomAndCenter(15, [o.lng, o.lat], true, 0); } catch (e) { amap.setZoom(15); amap.setCenter([o.lng, o.lat]); }
+    openInfo([o.lng, o.lat], '<b>正在定位</b><br>' + esc(o.name) + '<br><span style="color:#0e7490">周边医院计算中…</span>', mark);
     const el = document.getElementById('isoNote'); if (el) el.textContent = '';
   });
 }
@@ -938,6 +956,10 @@ function renderMap() {
 
 /* ================= 7. 主流程 ================= */
 async function run() {
+  if (__busy) { return; }
+  return runInternal();
+}
+async function runInternal() {
   setHint('');
   const addr = $('#addr').value.trim();
   const ll = $('#lonlat').value.trim();
@@ -1159,21 +1181,23 @@ async function runModeCompare() {
 
 /* ================= 9. 事件绑定 ================= */
 $('#btnGeo').addEventListener('click', async () => {
+  if (__busy) return;               // 防连点：正在定位/分析时忽略重复点击
   setHint('');
   try {
     const a = $('#addr').value.trim();
     if (!a) throw new Error('先填个地址');
-    setLoading(true, '正在地理编码…');
+    setLoading(true, '正在定位「' + a + '」…');
     const o = await geocode(a);
     $('#lonlat').value = o.lng.toFixed(6) + ',' + o.lat.toFixed(6);
     o.district = '';
     state.origin = o;              // 让地图与后续「开始分析」都用这个新起点
     state.district = '';
-    state.hospitals = [];          // 旧医院的点与新起点不再对应，清空等待重算
-    setLoading(false);
-    // 定位后直接跑完整分析：地图 / 摘要 / 表格 / 结论 / 千舆卡片全部更新，
-    // 不用再点一次「开始分析」（避免“点了定位地图没变”的错觉）
-    await run();
+    state.hospitals = [];
+    // 关键：地图先立刻跳到新起点（不等全部路线算完），用户马上看到“定位到了”
+    try { locateOnMap(o); } catch (e) {}
+    toast('已定位到 ' + o.name + '，正在重算周边医院…');
+    // 再跑完整分析：地图 / 摘要 / 表格 / 结论 / 千舆卡片一起刷新
+    await runInternal();
   } catch (e) { setLoading(false); setHint(e.message || String(e)); }
 });
 $('#btnRun').addEventListener('click', run);
