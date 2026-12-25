@@ -1090,17 +1090,23 @@ function copyReport() {
 }
 
 /* ================= 7a2. 实时交通态势（road traffic：v3/traffic/status/circle） ================= */
+const _trafficCache = new Map();   // key: lng,lat → {t, data}（10 分钟有效）
 async function fetchTraffic(lng, lat) {
+  const ck = lng.toFixed(3) + ',' + lat.toFixed(3);
+  const hit = _trafficCache.get(ck);
+  if (hit && (Date.now() - hit.t) < 10 * 60 * 1000) return hit.data;
   const url = API + '/traffic/status/circle?key=' + AMAP_KEY + '&location=' + lng.toFixed(6) + ',' + lat.toFixed(6) + '&radius=2000&extensions=all';
   const j = await getJSON(url);
   const ti = j.trafficinfo || {};
   const ev = ti.evaluation || {};
   const roads = ti.roads || [];
-  return {
+  const out = {
     desc: ev.description || '未知', status: ev.status, expedite: ev.expedite, congested: ev.congested, blocked: ev.blocked,
     roads: roads.length,
     topRoads: roads.slice(0, 6).map((r) => ({ name: r.name, status: r.status, speed: r.speed }))
   };
+  _trafficCache.set(ck, { t: Date.now(), data: out });
+  return out;
 }
 
 /* ================= 7b. 天气（高德 Web 服务 API：v3/weather/weatherInfo） ================= */
