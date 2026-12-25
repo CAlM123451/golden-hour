@@ -900,8 +900,6 @@ function locateOnMap(o) {
     mapOverlays.push(mark);
     amap.add(mapOverlays);
     try { amap.setZoomAndCenter(15, [o.lng, o.lat], true, 0); } catch (e) { amap.setZoom(15); amap.setCenter([o.lng, o.lat]); }
-    setTimeout(() => { try { amap.setCenter([o.lng, o.lat]); } catch (e) {} }, 120);
-    openInfo([o.lng, o.lat], '<b>已定位</b><br>' + esc(o.name) + '<br>' + o.lng.toFixed(5) + ', ' + o.lat.toFixed(5) + '<br><span style="color:#0e7490">点「开始分析」重算周边医院</span>', mark);
     const el = document.getElementById('isoNote'); if (el) el.textContent = '';
   });
 }
@@ -1172,9 +1170,10 @@ $('#btnGeo').addEventListener('click', async () => {
     state.origin = o;              // 让地图与后续「开始分析」都用这个新起点
     state.district = '';
     state.hospitals = [];          // 旧医院的点与新起点不再对应，清空等待重算
-    locateOnMap(o);                // 地图实时定位到新起点
     setLoading(false);
-    toast('已定位：' + o.name + '（点「开始分析」重算周边医院）');
+    // 定位后直接跑完整分析：地图 / 摘要 / 表格 / 结论 / 千舆卡片全部更新，
+    // 不用再点一次「开始分析」（避免“点了定位地图没变”的错觉）
+    await run();
   } catch (e) { setLoading(false); setHint(e.message || String(e)); }
 });
 $('#btnRun').addEventListener('click', run);
