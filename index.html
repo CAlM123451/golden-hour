@@ -215,6 +215,7 @@ td.name{white-space:normal;min-width:170px;font-weight:700}
             <span><i class="pinA"></i>起点</span>
             <span><i class="pinB"></i>阈值内可达</span>
             <span><i class="pinC"></i>超时</span>
+            <span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#9ca3af;border:2px solid #fff;vertical-align:-1px"></i>可能无AED</span>
             <span style="color:var(--muted)">高德 JS API 2.0 · 底图 © 高德地图</span>
           </div>
         </div>
@@ -540,12 +541,17 @@ async function searchHospitals(lng, lat, limit, keyword) {
     else if (t.indexOf('专科') >= 0) level = '专科';
     else if (t.indexOf('综合医院') >= 0) level = '综合';
     else if (t.indexOf('中医') >= 0) level = '中医';
+    // AED 可能性：小机构（诊所/门诊部/口腔/美容/眼科诊所/中医馆）默认「可能没有 AED」
+    const nm = p.name || '';
+    // 小机构才标「可能无 AED」：诊所 / 门诊部 / 齿科 / 卫生室（三甲口腔医院等大机构不标）
+    const smallClinic = /诊所|门诊部|门诊$|齿科|卫生室|美容|整形/.test(nm);
     return {
       id: p.id, name: p.name, lng: plng, lat: plat,
       addr: Array.isArray(p.address) ? '' : (p.address || ''),
       tel: Array.isArray(p.tel) ? '' : (p.tel || ''),
       distance: Number(p.distance) || 0,
-      level: level, type: t
+      level: level, type: t,
+      aed: smallClinic ? 'none' : 'maybe'
     };
   }).filter((p) => isFinite(p.lng) && isFinite(p.lat));
 
@@ -762,7 +768,7 @@ function renderTable() {
     const ok = h.duration != null && h.duration <= state.threshold * 60;
     rows += '<tr>' +
       '<td>' + (i + 1) + '</td>' +
-      '<td class="name">' + esc(h.name) + (h.special ? ' <span class="tag green">' + esc(h.special) + '</span>' : '') + (h.level !== '其他' ? ' <span class="tag ' + (h.level === '三甲' ? 'red' : h.level === '综合' ? 'amber' : 'green') + '">' + h.level + '</span>' : '') + '<div style="font-weight:400;color:var(--muted);font-size:12px">' + esc(h.addr || '') + (h.tel ? ' · ' + esc(h.tel) : '') + '</div></td>' +
+      '<td class="name">' + esc(h.name) + (h.special ? ' <span class="tag green">' + esc(h.special) + '</span>' : '') + (h.level !== '其他' ? ' <span class="tag ' + (h.level === '三甲' ? 'red' : h.level === '综合' ? 'amber' : 'green') + '">' + h.level + '</span>' : '') + (h.aed === 'none' ? ' <span class="tag amber" title="诊所/门诊部一般不具备 AED 与抢救能力，仅作参考">可能无 AED</span>' : '') + '<div style="font-weight:400;color:var(--muted);font-size:12px">' + esc(h.addr || '') + (h.tel ? ' · ' + esc(h.tel) : '') + '</div></td>' +
       '<td class="td-num">' + (h.duration != null ? fmtMin(h.duration) : '—') + '</td>' +
       '<td class="td-num">' + fmtKm(h.distance) + '</td>' +
       '<td>' + (h.duration == null ? '<span class="tag amber">未算出</span>' : ok ? '<span class="tag green">阈值内</span>' : '<span class="tag amber">超时</span>') + '</td>' +
@@ -885,12 +891,13 @@ function drawOnAMap() {
       const ok = h.duration != null && h.duration <= state.threshold * 60;
       const m = new AMap.CircleMarker({
         center: [h.lng, h.lat], radius: ok ? 6 : 5, strokeColor: '#fff', strokeWeight: 2,
-        fillColor: ok ? '#dc2626' : '#d97706', fillOpacity: 1, zIndex: ok ? 20 : 10
+        fillColor: h.aed === 'none' ? '#9ca3af' : (ok ? '#dc2626' : '#d97706'), fillOpacity: h.aed === 'none' ? 0.85 : 1, zIndex: ok ? 20 : 10
       });
       m.on('click', () => openInfo([h.lng, h.lat], '<b>' + esc(h.name) + '</b>' + (h.special ? ' <span style="color:#047857">' + h.special + '</span>' : '') + (h.level !== '其他' ? ' <span style="color:#b91c1c">' + h.level + '</span>' : '') +
         '<br>到达时间：' + (h.duration != null ? fmtMin(h.duration) : '未算出') + '（' + escapeMode(state.mode) + '）· 距离 ' + fmtKm(h.distance) +
         '<br>' + esc(h.addr || '') + (h.tel ? '<br>电话：' + esc(h.tel) : '') +
-        (ok ? '<br><span style="color:#047857">✓ ' + state.threshold + ' 分钟内可达</span>' : '<br><span style="color:#b45309">超出 ' + state.threshold + ' 分钟阈值</span>'), m));
+        (ok ? '<br><span style="color:#047857">✓ ' + state.threshold + ' 分钟内可达</span>' : '<br><span style="color:#b45309">超出 ' + state.threshold + ' 分钟阈值</span>') +
+        (h.aed === 'none' ? '<br><span style="color:#b45309">⚠ 诊所/门诊部：可能没有 AED 与抢救能力，仅作参考</span>' : ''), m));
       mapOverlays.push(m);
     });
 
